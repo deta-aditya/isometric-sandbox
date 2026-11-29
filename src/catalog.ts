@@ -25,6 +25,7 @@ export type GroupId =
   | 'savanna'
   | 'tropical'
   | 'wetland'
+  | 'coastal'
   | 'alpine'
   | 'office'
   | 'canteen'
@@ -86,6 +87,7 @@ export const CATEGORIES: readonly Category[] = [
       { id: 'savanna', name: 'Savanna' },
       { id: 'tropical', name: 'Tropical' },
       { id: 'wetland', name: 'Wetland' },
+      { id: 'coastal', name: 'Coastal' },
       { id: 'cold', name: 'Cold' },
       { id: 'alpine', name: 'Alpine' },
     ],
@@ -1723,6 +1725,150 @@ const ITEMS: readonly CatalogItem[] = [
     ...limbTo(0.7, 0.32, 8, 0.6, 0.12, 14, 2, 0x6b4a30, 0.06), // a broken branch stub
     box(0.95, 0.7, 0.12, 0.05, 6, 2, 0xd9b77a), // bracket fungus on its side
     box(1.15, 0.7, 0.1, 0.05, 4, 2, 0xd9b77a),
+  ]),
+
+  // Biome plants and shore things (#43): Coastal, mostly natural objects since few plants grow there
+  obj('coastal', 'marram-grass', 'Marram grass', 1, 1, [
+    // stiff pale blades in a tussock, all bent the same way by the sea wind
+    ...([[0.16, 0.18], [0.36, 0.14], [0.56, 0.2], [0.24, 0.32], [0.46, 0.36], [0.66, 0.4], [0.18, 0.5], [0.38, 0.56], [0.58, 0.6], [0.28, 0.72], [0.5, 0.78], [0.7, 0.74]] as const).flatMap(([x, y], i) =>
+      limb(x, y, 0, 0.035, 0.01, 5 + (i % 3), 4, i % 2 ? 0xb8b47a : 0x9aa66a, undefined, 0.035)),
+  ]),
+  obj('coastal', 'wind-bent-pine', 'Wind-bent pine', 2, 1, [
+    // a trunk leaning hard away from the sea, its crown swept flat and trailing downwind
+    ...limbTo(0.3, 0.5, 0, 0.6, 0.5, 24, 6, 0x6b4e38, 0.16), // steep near the ground
+    ...limbTo(0.6, 0.5, 24, 1.2, 0.5, 54, 10, 0x6b4e38, 0.12), // then leaning further over
+    ...limbTo(1.24, 0.5, 46, 1.62, 0.5, 50, 3, 0x6b4e38, 0.07), // a branch reaching downwind
+    cyl(0.86, 0.16, 0.68, 0.68, 56, 6, 0x24563a), // the main pad at the top of the trunk
+    cyl(0.94, 0.24, 0.52, 0.52, 62, 4, 0x2f6a44),
+    cyl(1.4, 0.24, 0.52, 0.52, 50, 5, 0x1f4a33), // a lower pad trailing downwind
+    cyl(1.46, 0.3, 0.4, 0.4, 55, 1, 0x2a5e40),
+    cyl(0.98, 0.32, 0.36, 0.36, 66, 4, 0x24563a), // a small tuft on top
+  ]),
+  obj('coastal', 'coconut-palm', 'Coconut palm', 1, 1, [
+    // a ringed trunk that curves up and leans out, drooping fronds at the top and a bunch of coconuts
+    ...(() => {
+      const pts: [number, number, number][] = [];
+      for (let k = 0; k <= 14; k++) {
+        const t = k / 14;
+        pts.push([0.26 + 0.32 * t * t, 0.5, 66 * t]); // leaning more the higher it gets
+      }
+      return pts.slice(0, -1).flatMap((a, k) => {
+        const b = pts[k + 1]!;
+        return limbTo(a[0], a[1], a[2], b[0], b[1], b[2], 1, k % 2 ? 0x9a7a54 : 0x86683f, 0.12 - k * 0.004);
+      });
+    })(),
+    box(0.62, 0.54, 0.07, 0.07, 56, 7, 0x6b4a22), // coconuts under the crown
+    box(0.62, 0.39, 0.07, 0.07, 57, 6, 0x5a3c1a),
+    box(0.65, 0.465, 0.07, 0.07, 54, 7, 0x6b4a22),
+    ...[0, 90, 180, 270].flatMap((deg, i) => {
+      const a = (deg * Math.PI) / 180;
+      return frond(0.58 + Math.cos(a) * 0.08, 0.5 + Math.sin(a) * 0.08, 66, deg, 0.07, 1, 3, 3, 5, i % 2 ? 0x3f9a3a : 0x4fae44, 0.12);
+    }),
+    cyl(0.55, 0.47, 0.06, 0.06, 69, 4, 0x5fbf4f), // new fronds in the middle
+  ]),
+  obj('coastal', 'sea-grape', 'Sea grape', 1, 1, [
+    // a low sprawling shrub with big round leaves and hanging bunches of purple grapes
+    ...([[45, 16], [165, 20], [285, 14]] as const).flatMap(([deg, cz]) => {
+      const a = (deg * Math.PI) / 180, cx = 0.5 + Math.cos(a) * 0.26, cy = 0.5 + Math.sin(a) * 0.26;
+      return [
+        ...limbTo(0.5 + Math.cos(a) * 0.06, 0.5 + Math.sin(a) * 0.06, 0, cx, cy, cz - 6, 3, 0x7a5a40, 0.04),
+        box(cx - 0.03, cy - 0.03, 0.06, 0.06, cz - 6, 6, 0x6a2a5a), // a bunch of grapes under the leaves
+        cyl(cx - 0.2, cy - 0.2, 0.4, 0.4, cz, 4, 0x3f7a3a), // round leaves, red veins showing on top
+        cyl(cx - 0.14, cy - 0.14, 0.28, 0.28, cz + 4, 2, 0x5a8a44),
+      ];
+    }),
+  ]),
+  obj('coastal', 'driftwood', 'Driftwood', 2, 1, [
+    // a crooked log bleached silver by sun and salt, kinked where it grew, thinning toward its broken end,
+    // with a forked branch, a snapped stub and a tangle of roots at the thick end
+    box(0.1, 0.5, 0.6, 0.2, 0, 9, 0xc9c0b2),
+    box(0.16, 0.53, 0.5, 0.13, 9, 2, 0xdcd4c8),
+    box(0.7, 0.42, 0.6, 0.18, 0, 8, 0xcfc6b8),
+    box(0.76, 0.45, 0.48, 0.11, 8, 2, 0xe0d8cc),
+    box(1.3, 0.36, 0.48, 0.14, 0, 6, 0xc4bbad),
+    ...limbTo(1.0, 0.42, 3, 1.28, 0.1, 10, 3, 0xbdb3a4, 0.06), // the forked branch
+    ...limbTo(1.18, 0.6, 2, 1.5, 0.84, 5, 3, 0xb4aa9b, 0.04),
+    ...limbTo(0.46, 0.7, 3, 0.54, 0.88, 7, 2, 0xb4aa9b, 0.05), // a snapped stub
+    // roots splayed at uneven angles and lengths
+    ...limbTo(0.1, 0.56, 1, 0.02, 0.3, 9, 3, 0xa89e90, 0.05),
+    ...limbTo(0.1, 0.64, 4, 0.03, 0.62, 12, 2, 0xa89e90, 0.05),
+    ...limbTo(0.1, 0.68, 0, 0.04, 0.94, 5, 3, 0x9a9083, 0.04),
+  ]),
+  obj('coastal', 'shore-rocks', 'Shore rocks', 1, 1, [
+    // dark rocks rounded by the waves, with pale barnacles on top and a green weed line at the foot
+    box(0.1, 0.12, 0.4, 0.42, 0, 2, 0x3f6a3a),
+    ...dome(0.3, 0.33, 0.2, 2, 16, 0x464b50, 0x5f656b),
+    ...dome(0.7, 0.4, 0.2, 0, 12, 0x3f4448, 0x575d63),
+    ...dome(0.5, 0.8, 0.19, 0, 10, 0x4a4f54, 0x636970),
+    box(0.27, 0.3, 0.04, 0.04, 18, 1, 0xe8e2d4),
+    box(0.33, 0.36, 0.03, 0.03, 18, 1, 0xe8e2d4),
+    box(0.68, 0.38, 0.03, 0.03, 12, 1, 0xe8e2d4),
+  ]),
+  obj('coastal', 'tide-pool', 'Tide pool', 2, 2, [
+    // a pool of clear water left by the tide in an uneven hollow, a big rock to one side, smaller rocks,
+    // a flat slab and pebbles scattered round, a starfish and an anemone in the water
+    box(0.5, 0.7, 0.9, 0.6, 0, 2, 0x4aa0b8),
+    box(0.7, 0.45, 0.55, 0.25, 0, 2, 0x4aa0b8),
+    box(0.62, 1.3, 0.48, 0.25, 0, 2, 0x4aa0b8),
+    box(1.4, 0.85, 0.2, 0.35, 0, 2, 0x4aa0b8),
+    box(0.56, 0.76, 0.78, 0.48, 2, 0.5, 0x7cc4d4),
+    ...dome(0.3, 0.4, 0.3, 0, 22, 0x5f5a55, 0x837c74),
+    ...dome(1.55, 0.4, 0.25, 0, 15, 0x6a6560, 0x8a847c),
+    ...dome(1.75, 1.55, 0.22, 0, 12, 0x67625c, 0x878079),
+    ...dome(0.3, 1.35, 0.2, 0, 9, 0x6a6560, 0x8a847c),
+    ...dome(1.3, 1.75, 0.15, 0, 6, 0x5f5a55, 0x837c74),
+    ...dome(1.75, 1.0, 0.14, 0, 7, 0x6a6560, 0x8a847c),
+    box(0.8, 0.08, 0.35, 0.32, 0, 5, 0x77716a), // a flat slab
+    box(0.66, 1.66, 0.08, 0.07, 0, 3, 0x8a847c), // pebbles
+    box(1.62, 1.26, 0.07, 0.06, 0, 2, 0x8a847c),
+    box(0.12, 0.84, 0.1, 0.08, 0, 3, 0x77716a),
+    box(0.78, 0.9, 0.3, 0.06, 2.5, 1, 0xf07a3a), // the starfish, two crossed bars
+    box(0.9, 0.78, 0.06, 0.3, 3.5, 1, 0xf07a3a),
+    cyl(1.16, 1.06, 0.12, 0.12, 2.5, 3, 0xe85a8a), // a pink anemone
+  ]),
+  obj('coastal', 'seashells', 'Seashells', 1, 1, [
+    // shells washed up on the sand: a spiral conch, scallops and cockles
+    cone(0.14, 0.18, 0.26, 0.26, 0, 6, 0xe8c8b0), // the conch, in two turns
+    cone(0.19, 0.23, 0.16, 0.16, 6, 6, 0xf2d8c2),
+    box(0.5, 0.14, 0.26, 0.2, 0, 3, 0xf6e6d6), // a scallop, ribbed
+    box(0.54, 0.16, 0.04, 0.16, 3, 1, 0xd8b8a0),
+    box(0.62, 0.16, 0.04, 0.16, 3, 1, 0xd8b8a0),
+    box(0.58, 0.5, 0.22, 0.18, 0, 3, 0xf0b8a0), // a pink scallop
+    box(0.62, 0.52, 0.04, 0.14, 3, 1, 0xd89080),
+    box(0.7, 0.52, 0.04, 0.14, 3, 1, 0xd89080),
+    box(0.2, 0.6, 0.16, 0.12, 0, 3, 0xffffff), // cockles
+    box(0.42, 0.76, 0.14, 0.12, 0, 3, 0xe8d8c4),
+    box(0.74, 0.8, 0.12, 0.1, 0, 3, 0xe0c0a8),
+  ]),
+  obj('coastal', 'seaweed', 'Seaweed', 1, 1, [
+    // a heap of kelp washed up by the tide: dark ribbons lying over each other, with round air bladders
+    box(0.06, 0.24, 0.84, 0.14, 0, 2, 0x4a4a22),
+    box(0.24, 0.06, 0.14, 0.86, 2, 2, 0x5a5a2a),
+    box(0.1, 0.56, 0.8, 0.13, 4, 2, 0x3f4a24),
+    box(0.6, 0.1, 0.13, 0.82, 6, 2, 0x6a5a2a),
+    box(0.16, 0.4, 0.7, 0.1, 8, 2, 0x52521f),
+    cyl(0.64, 0.28, 0.1, 0.1, 8, 4, 0x8a7a3a),
+    cyl(0.28, 0.6, 0.09, 0.09, 6, 4, 0x8a7a3a),
+    cyl(0.44, 0.38, 0.08, 0.08, 10, 3, 0x9a8a44),
+  ]),
+  obj('coastal', 'rock-arch', 'Rock arch', 3, 1, [
+    // a sandstone arch worn by the sea: a broad stepped leg and a narrower one, a span thick at one end and
+    // thinner at the other, an uneven curve underneath and lumps on top, in bands of different sand colors
+    box(0.05, 0.12, 0.8, 0.76, 0, 12, 0xb88a5c),
+    box(0.1, 0.16, 0.72, 0.66, 12, 10, 0xc89a6a),
+    box(0.16, 0.2, 0.62, 0.6, 22, 8, 0xa87a50),
+    box(2.28, 0.2, 0.6, 0.62, 0, 14, 0xc89a6a),
+    box(2.32, 0.24, 0.52, 0.54, 14, 12, 0xb88a5c),
+    box(2.36, 0.26, 0.46, 0.5, 26, 8, 0xa87a50),
+    box(0.78, 0.2, 0.24, 0.6, 22, 8, 0xa87a50), // the curve underneath, uneven on each side
+    box(1.02, 0.22, 0.2, 0.56, 27, 3, 0xa87a50),
+    box(2.12, 0.26, 0.24, 0.5, 28, 6, 0xa87a50),
+    box(1.94, 0.28, 0.18, 0.46, 31, 3, 0xa87a50),
+    box(0.05, 0.12, 1.45, 0.74, 30, 16, 0xb88a5c), // the span: thick over the broad leg
+    box(1.5, 0.18, 1.38, 0.62, 34, 11, 0xc89a6a), // and thinner toward the narrow one
+    box(0.2, 0.2, 0.9, 0.6, 46, 5, 0xd4a878), // weathered lumps on top
+    box(0.4, 0.3, 0.4, 0.38, 51, 3, 0xc89a6a),
+    box(1.6, 0.24, 0.9, 0.5, 45, 4, 0xd4a878),
   ]),
 
   // Biome plants (#43): Cold
