@@ -24,6 +24,8 @@ export type GroupId =
   | 'cold'
   | 'savanna'
   | 'tropical'
+  | 'wetland'
+  | 'alpine'
   | 'office'
   | 'canteen'
   | 'lab'
@@ -83,7 +85,9 @@ export const CATEGORIES: readonly Category[] = [
       { id: 'desert', name: 'Desert' },
       { id: 'savanna', name: 'Savanna' },
       { id: 'tropical', name: 'Tropical' },
+      { id: 'wetland', name: 'Wetland' },
       { id: 'cold', name: 'Cold' },
+      { id: 'alpine', name: 'Alpine' },
     ],
   },
   {
@@ -1609,6 +1613,118 @@ const ITEMS: readonly CatalogItem[] = [
     ]),
   ]),
 
+  // Biome plants (#43): Wetland
+  obj('wetland', 'cattails', 'Cattails', 1, 1, [
+    // tall blades, and stalks topped with brown seed heads
+    ...([[0.2, 0.26, 26], [0.36, 0.16, 32], [0.62, 0.2, 28], [0.8, 0.36, 24], [0.24, 0.56, 30], [0.72, 0.62, 27], [0.4, 0.78, 25], [0.66, 0.82, 22]] as const).map(([x, y, h], i) =>
+      box(x, y, 0.04, 0.06, 0, h, i % 2 ? 0x6b8f3a : 0x5a7d32)),
+    ...([[0.42, 0.4, 30], [0.56, 0.48, 36], [0.48, 0.62, 26]] as const).flatMap(([x, y, h]) => [
+      box(x, y, 0.03, 0.03, 0, h, 0x7a8f4a),
+      box(x - 0.015, y - 0.015, 0.06, 0.06, h, 9, 0x6b4226), // the brown head
+      box(x, y, 0.03, 0.03, h + 9, 5, 0x9a8f6a), // and its spike
+    ]),
+  ]),
+  obj('wetland', 'weeping-willow', 'Weeping willow', 2, 2, [
+    cyl(0.88, 0.88, 0.24, 0.24, 0, 46, 0x6b5a44), // a stout trunk
+    cyl(0.93, 0.93, 0.14, 0.14, 46, 34, 0x6b5a44), // its leader, up to the top clump
+    // four limbs reaching out to rounded clumps, with long thin strands hanging from each to near the ground
+    ...([[0, 52], [90, 46], [180, 56], [270, 50]] as const).flatMap(([deg, cz], i) => {
+      const a = (deg * Math.PI) / 180, c = Math.round(Math.cos(a)), sn = Math.round(Math.sin(a));
+      const cx = 1 + c * 0.66, cy = 1 + sn * 0.66;
+      return [
+        ...limbTo(1 + c * 0.14, 1 + sn * 0.14, 40, cx, cy, cz, 4, 0x6b5a44, 0.07),
+        ...crown(cx, cy, 0.33, cz, 0x4f7a2a, i % 2 ? 0x638f34 : 0x5a8530, 0x7aa63e),
+        // strands along the clump's outer rim and its two sides, clear of the limb
+        ...([[0.27, 0], [0.2, 0.2], [0.2, -0.2], [0, 0.27], [0, -0.27], [0.27, 0.12], [0.27, -0.12]] as const).map(([o, sd], k) => {
+          const x = cx + c * o - sn * sd, y = cy + sn * o + c * sd, top = cz; // up to the clump's underside
+          return box(x - 0.015, y - 0.015, 0.03, 0.03, 8 + (k % 3) * 5, top - 8 - (k % 3) * 5, k % 2 ? 0x8ab84e : 0x7aa63e);
+        }),
+      ];
+    }),
+    ...crown(1, 1, 0.33, 80, 0x4f7a2a, 0x638f34, 0x86b24a),
+  ]),
+  obj('wetland', 'swamp-cypress', 'Swamp cypress', 1, 1, [
+    // a flared base, a tall straight trunk, and short level branches holding feathery pads in tiers
+    cyl(0.36, 0.36, 0.28, 0.28, 0, 8, 0x7a5a40),
+    cyl(0.42, 0.42, 0.16, 0.16, 8, 10, 0x7a5a40),
+    // the trunk in one piece per tier, so each piece sorts with the branches beside it
+    cyl(0.45, 0.45, 0.1, 0.1, 18, 6, 0x7a5a40),
+    ...Array.from({ length: 9 }, (_, i) => cyl(0.45, 0.45, 0.1, 0.1, 24 + i * 8, i < 8 ? 8 : 4, 0x7a5a40)),
+    ...[0, 90, 180, 270, 0, 90, 180, 270].flatMap((deg, i) => {
+      const a = (deg * Math.PI) / 180, z = 24 + i * 8, r = 0.4 - i * 0.025, px = 0.5 + Math.cos(a) * 0.28, py = 0.5 + Math.sin(a) * 0.28;
+      const bx = Math.min(Math.max(px, r * 0.7), 1 - r * 0.7), by = Math.min(Math.max(py, r * 0.7), 1 - r * 0.7);
+      return [
+        ...limbTo(0.5 + Math.cos(a) * 0.06, 0.5 + Math.sin(a) * 0.06, z - 4, bx, by, z, 2, 0x6b4e38, 0.035),
+        cyl(bx - r * 0.7, by - r * 0.7, r * 1.4, r * 1.4, z, 5, i % 2 ? 0x5a8a44 : 0x4f7a3a),
+      ];
+    }),
+    cone(0.38, 0.38, 0.24, 0.24, 92, 14, 0x5a8a44), // the tip
+    // knees: woody points poking up from the roots around it
+    ...([[0.08, 0.1], [0.78, 0.14], [0.1, 0.78], [0.8, 0.76]] as const).map(([x, y]) => cone(x, y, 0.1, 0.1, 0, 7, 0x7a5a40)),
+  ]),
+  obj('wetland', 'mangrove', 'Mangrove', 2, 2, [
+    // arching stilt roots from the ground up to the trunk, which starts above the water line
+    ...[20, 65, 110, 155, 200, 245, 290, 335].flatMap((deg) => {
+      const a = (deg * Math.PI) / 180;
+      return limbTo(1 + Math.cos(a) * 0.6, 1 + Math.sin(a) * 0.6, 0, 1 + Math.cos(a) * 0.16, 1 + Math.sin(a) * 0.16, 18, 6, 0x6a5440, 0.06);
+    }),
+    cyl(0.88, 0.88, 0.24, 0.24, 16, 22, 0x5e4a38),
+    cyl(0.93, 0.93, 0.14, 0.14, 38, 26, 0x5e4a38),
+    // limbs out to dense glossy clumps, and one on top
+    ...([[0, 46], [90, 50], [180, 44], [270, 48]] as const).flatMap(([deg, cz], i) => {
+      const a = (deg * Math.PI) / 180, c = Math.round(Math.cos(a)), sn = Math.round(Math.sin(a));
+      const cx = 1 + c * 0.62, cy = 1 + sn * 0.62;
+      return [
+        ...limbTo(1 + c * 0.12, 1 + sn * 0.12, 36, cx, cy, cz, 3, 0x5e4a38, 0.06),
+        ...crown(cx, cy, 0.31, cz, 0x14432a, i % 2 ? 0x1c5a34 : 0x1a5230, 0x26703e),
+      ];
+    }),
+    ...crown(1, 1, 0.31, 64, 0x14432a, 0x1c5a34, 0x2a7a44),
+  ]),
+  obj('wetland', 'young-mangrove', 'Young mangrove', 1, 1, [
+    // a young mangrove on one tile: stilt roots arching up from the corners and sides to a short trunk
+    ...[45, 135, 225, 315, 0, 180].flatMap((deg) => {
+      const a = (deg * Math.PI) / 180, r = deg % 90 ? 0.42 : 0.36;
+      return limbTo(0.5 + Math.cos(a) * r, 0.5 + Math.sin(a) * r, 0, 0.5 + Math.cos(a) * 0.09, 0.5 + Math.sin(a) * 0.09, 12, 5, 0x6a5440, 0.04);
+    }),
+    cyl(0.44, 0.44, 0.12, 0.12, 12, 18, 0x5e4a38),
+    // two limbs to side clumps, and a leader to a clump on top
+    ...limbTo(0.43, 0.5, 26, 0.26, 0.5, 30, 2, 0x5e4a38, 0.04),
+    ...crown(0.26, 0.5, 0.2, 30, 0x14432a, 0x1c5a34, 0x26703e),
+    ...limbTo(0.57, 0.5, 26, 0.74, 0.5, 34, 2, 0x5e4a38, 0.04),
+    ...crown(0.74, 0.5, 0.2, 34, 0x14432a, 0x1a5230, 0x26703e),
+    cyl(0.465, 0.465, 0.07, 0.07, 30, 22, 0x5e4a38),
+    ...crown(0.5, 0.5, 0.22, 52, 0x14432a, 0x1c5a34, 0x2a7a44),
+  ]),
+  obj('wetland', 'alder', 'Alder', 1, 1, [
+    cyl(0.44, 0.44, 0.12, 0.12, 0, 30, 0x5a5048), // a dark, slim trunk
+    // two limbs to side clumps at different heights, and a leader to the top clump: an upright oval tree
+    ...limbTo(0.42, 0.5, 26, 0.24, 0.5, 34, 2, 0x5a5048, 0.05),
+    ...crown(0.24, 0.5, 0.22, 34, 0x1f4a26, 0x2a5a2e, 0x386a36),
+    ...limbTo(0.58, 0.5, 30, 0.76, 0.5, 44, 2, 0x5a5048, 0.05),
+    ...crown(0.76, 0.5, 0.22, 44, 0x1f4a26, 0x2a5a2e, 0x386a36),
+    cyl(0.46, 0.46, 0.08, 0.08, 30, 54, 0x5a5048),
+    ...crown(0.5, 0.5, 0.25, 84, 0x1f4a26, 0x2a5a2e, 0x427a3e),
+  ]),
+  obj('wetland', 'sedge-clump', 'Sedge clump', 1, 1, [
+    // a tussock of narrow blades arching out all round
+    cyl(0.36, 0.36, 0.28, 0.28, 0, 6, 0x6f7a3a),
+    ...[0, 40, 80, 120, 160, 200, 240, 280, 320].flatMap((deg, i) => {
+      const a = (deg * Math.PI) / 180;
+      return frond(0.5 + Math.cos(a) * 0.15, 0.5 + Math.sin(a) * 0.15, 6 + (i % 3) * 2, deg, 0.07, 2, 5, 2, 4, i % 2 ? 0x8a9a4a : 0x7a8a40, 0.05);
+    }),
+  ]),
+  obj('wetland', 'fallen-log', 'Fallen log', 2, 1, [
+    box(0.1, 0.3, 1.7, 0.4, 0, 12, 0x6b4a30), // the log lying on the ground
+    box(1.8, 0.32, 0.03, 0.36, 1, 10, 0xc89a64), // its cut end, with a ring
+    box(1.83, 0.42, 0.01, 0.16, 4, 4, 0x8a6a44),
+    box(0.3, 0.33, 0.9, 0.34, 12, 2, 0x4f7a32), // moss along the top
+    box(1.3, 0.36, 0.3, 0.26, 12, 1, 0x5f8a3a),
+    ...limbTo(0.7, 0.32, 8, 0.6, 0.12, 14, 2, 0x6b4a30, 0.06), // a broken branch stub
+    box(0.95, 0.7, 0.12, 0.05, 6, 2, 0xd9b77a), // bracket fungus on its side
+    box(1.15, 0.7, 0.1, 0.05, 4, 2, 0xd9b77a),
+  ]),
+
   // Biome plants (#43): Cold
   ...([
     ['snowy-pine', 'Snowy pine', 0.46, 10, 76, 14],
@@ -1653,6 +1769,71 @@ const ITEMS: readonly CatalogItem[] = [
     box(0.58, 0.48, 0.1, 0.04, 32, 3, 0xf97316), // carrot nose
     box(0.22, 0.49, 0.14, 0.02, 23, 2, 0x5b3a29), // stick arms
     box(0.64, 0.49, 0.14, 0.02, 23, 2, 0x5b3a29),
+  ]),
+
+  // Biome plants (#43): Alpine
+  // A mountain conifer: tiers of branches like drooping skirts, narrower toward the top, with the trunk
+  // showing in the gap between tiers; the Larch is sparser and golden
+  ...([
+    ['fir', 'Fir', 9, 8, 10, 0.92, 0x1f4a33, 0x2a5e40],
+    ['larch', 'Larch', 7, 6, 12, 0.8, 0xc9973a, 0xdcb052],
+  ] as const).map(([id, name, tiers, tier, gap, w0, dark, light]) =>
+    obj('alpine', id, name, 1, 1, [
+      cyl(0.46, 0.46, 0.08, 0.08, 0, 16, 0x5a3f2a),
+      ...Array.from({ length: tiers }, (_, t) => {
+        const z = 16 + t * gap, w = w0 * (1 - t / (tiers + 1));
+        return [
+          cone(0.5 - w / 2, 0.5 - w / 2, w, w, z, tier, t % 2 ? light : dark),
+          cyl(0.46, 0.46, 0.08, 0.08, z + tier, gap - tier, 0x5a3f2a), // the trunk between this tier and the next
+        ];
+      }).flat(),
+      cone(0.44, 0.44, 0.12, 0.12, 16 + tiers * gap, 10, light), // the leader at the top
+    ])),
+  obj('alpine', 'dwarf-pine', 'Dwarf pine', 1, 1, [
+    // crooked limbs sprawling low from a short trunk, each ending in a flat dark pad of needles
+    cyl(0.44, 0.44, 0.12, 0.12, 0, 6, 0x5a3f2a),
+    ...([[45, 12, 0.19], [135, 16, 0.19], [225, 10, 0.19], [315, 14, 0.19]] as const).flatMap(([deg, pz, r], i) => {
+      const a = (deg * Math.PI) / 180, px = 0.5 + Math.cos(a) * 0.28, py = 0.5 + Math.sin(a) * 0.28;
+      return [
+        ...limbTo(0.5 + Math.cos(a) * 0.07, 0.5 + Math.sin(a) * 0.07, 4, px, py, pz, 3, 0x5a3f2a, 0.05),
+        cyl(px - r, py - r, r * 2, r * 2, pz, 6, i % 2 ? 0x24563a : 0x1f4a33),
+        cyl(px - r * 0.7, py - r * 0.7, r * 1.4, r * 1.4, pz + 6, 3, 0x2f6a44),
+      ];
+    }),
+  ]),
+  obj('alpine', 'rowan', 'Rowan', 1, 1, [
+    cyl(0.45, 0.45, 0.1, 0.1, 0, 30, 0x7a6a5a), // a slim grey trunk
+    // limbs to light clumps of leaves, each with a cluster of red berries on top
+    ...([[0, 30, 0.5], [180, 40, 0.5]] as const).flatMap(([deg, cz]) => {
+      const c = deg ? -1 : 1, cx = 0.5 + c * 0.26;
+      return [
+        ...limbTo(0.5 + c * 0.07, 0.5, 24, cx, 0.5, cz, 2, 0x7a6a5a, 0.045),
+        ...crown(cx, 0.5, 0.21, cz, 0x4a7a2a, 0x5a8f34, 0x6fa63e),
+        box(cx - 0.06, 0.44, 0.12, 0.1, cz + 0.21 * 90, 4, 0xd62828),
+      ];
+    }),
+    cyl(0.465, 0.465, 0.07, 0.07, 30, 42, 0x7a6a5a),
+    ...crown(0.5, 0.5, 0.23, 72, 0x4a7a2a, 0x5a8f34, 0x76ad44),
+    box(0.44, 0.44, 0.12, 0.12, 72 + 0.23 * 90, 4, 0xd62828),
+  ]),
+  obj('alpine', 'alpine-flowers', 'Alpine flowers', 1, 1, [
+    // low cushions of leaves dotted with small flowers: purple, yellow and white
+    ...([[0.12, 0.14, 0.32, 0.3, 0x9a5ad8], [0.56, 0.18, 0.3, 0.28, 0xf2c230], [0.18, 0.56, 0.3, 0.3, 0xf8f8f2], [0.58, 0.58, 0.28, 0.3, 0x9a5ad8]] as const).flatMap(([x, y, w, h, color]) => [
+      box(x, y, w, h, 0, 4, 0x4f7a32),
+      ...([[0.05, 0.05], [0.17, 0.08], [0.09, 0.18], [0.2, 0.2]] as const).map(([dx, dy]) => box(x + dx, y + dy, 0.06, 0.06, 4, 2, color)),
+    ]),
+  ]),
+  obj('alpine', 'granite-boulder', 'Granite boulder', 1, 1, [
+    // a blocky granite boulder, cracked into stepped courses, with a smaller block split off beside it
+    box(0.08, 0.1, 0.66, 0.62, 0, 12, 0xa89f94),
+    box(0.14, 0.14, 0.54, 0.5, 12, 9, 0xbab1a5),
+    box(0.22, 0.2, 0.38, 0.36, 21, 6, 0xcdc5b9),
+    box(0.74, 0.5, 0.2, 0.36, 0, 9, 0x948b80),
+  ]),
+  obj('alpine', 'stone-cairn', 'Stone cairn', 1, 1, [
+    // flat stones piled up by walkers, each a little smaller and a little off the one below
+    ...([[0.24, 0.26, 0.52, 0.48, 6, 0xb0a596], [0.3, 0.28, 0.42, 0.4, 5, 0xc6bcae], [0.33, 0.33, 0.34, 0.32, 5, 0xa39888], [0.36, 0.34, 0.28, 0.27, 4, 0xbdb3a4], [0.39, 0.38, 0.22, 0.2, 4, 0xa99e8f], [0.42, 0.4, 0.15, 0.15, 4, 0xd2c9bc]] as const).map(([x, y, w, h, t], i, all) =>
+      cyl(x, y, w, h, all.slice(0, i).reduce((z, p) => z + p[4], 0), t, all[i]![5])),
   ]),
 
   // Furniture: office (parts listed back to front, bottom to top)

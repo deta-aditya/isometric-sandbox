@@ -43,12 +43,14 @@ ok(`every new terrain keeps apart from all other grounds (closest ${closest.pair
 // ===== Plants: a Scenery tab per biome (#43) =====
 {
   const scenery = CATEGORIES.find((c) => c.id === 'scenery')!.groups.map((g) => g.id);
-  assert.deepEqual(scenery.slice(-4), ['desert', 'savanna', 'tropical', 'cold']);
+  assert.deepEqual(scenery.slice(-6), ['desert', 'savanna', 'tropical', 'wetland', 'cold', 'alpine']);
   assert.deepEqual(names('desert'), ['Saguaro cactus', 'Barrel cactus', 'Prickly pear', 'Agave', 'Joshua tree', 'Dry bush', 'Dead tree', 'Boulder']);
   assert.deepEqual(names('cold'), ['Snowy pine', 'Snowy tall pine', 'Bare tree', 'Snowy bush', 'Snowy rock', 'Log pile', 'Snowman']);
   assert.deepEqual(names('savanna'), ['Acacia', 'Baobab', 'Thorn bush', 'Golden grass', 'Termite mound', 'Kopje rock']);
   assert.deepEqual(names('tropical'), ['Banana plant', 'Fern', 'Monstera', 'Bird of paradise', 'Jungle tree', 'Tree fern', 'Banyan', 'Jackfruit tree', 'Areca palm']);
-  const plants = ['desert', 'savanna', 'tropical', 'cold'].flatMap(itemsIn);
+  assert.deepEqual(names('wetland'), ['Cattails', 'Weeping willow', 'Swamp cypress', 'Mangrove', 'Young mangrove', 'Alder', 'Sedge clump', 'Fallen log']);
+  assert.deepEqual(names('alpine'), ['Fir', 'Larch', 'Dwarf pine', 'Rowan', 'Alpine flowers', 'Granite boulder', 'Stone cairn']);
+  const plants = ['desert', 'savanna', 'tropical', 'wetland', 'cold', 'alpine'].flatMap(itemsIn);
   plants.forEach((i) => {
     assert.equal(i.kind, 'object', i.id);
     assert.ok(i.name.length <= 16, i.id);
@@ -58,7 +60,7 @@ ok(`every new terrain keeps apart from all other grounds (closest ${closest.pair
   const parts = (id: string) => (CATALOG.find((i) => i.id === id) as { parts: readonly unknown[] }).parts.length;
   assert.ok(parts('dead-tree') >= 8 * 3 + 1 && parts('bare-tree') > parts('dead-tree'));
   // the big savanna and tropical trees are built from branches ending in leaf clumps, not one crown
-  ['acacia', 'baobab', 'jungle-tree', 'banyan', 'jackfruit-tree'].forEach((id) => assert.ok(parts(id) >= 20, id));
+  ['acacia', 'baobab', 'jungle-tree', 'banyan', 'jackfruit-tree', 'weeping-willow', 'mangrove', 'young-mangrove', 'swamp-cypress'].forEach((id) => assert.ok(parts(id) >= 20, id));
 }
-ok('Scenery has Desert (8), Savanna (6), Tropical (9) and Cold (7) tabs after Sports, unique names within 16 characters; trees branch');
+ok('Scenery has Desert (8), Savanna (6), Tropical (9), Wetland (8), Cold (7) and Alpine (7) tabs after Sports, unique names within 16 characters; trees branch');
 console.log('all passed');
