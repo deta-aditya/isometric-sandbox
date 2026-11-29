@@ -16,7 +16,8 @@ const dist = (a: number, b: number) => Math.hypot(...lab(a).map((v, i) => v - la
 // ===== Terrain tabs: one per biome (#43) =====
 const tabs = CATEGORIES.find((c) => c.id === 'terrain')!.groups;
 const names = (g: string) => itemsIn(g).map((i) => i.name);
-assert.deepEqual(tabs.map((g) => g.name), ['Grassland', 'Desert', 'Savanna', 'Tropical', 'Wetland', 'Coastal', 'Cold', 'Alpine']);
+assert.deepEqual(tabs.map((g) => g.name), ['Grassland', 'Woodland', 'Desert', 'Savanna', 'Tropical', 'Wetland', 'Coastal', 'Cold', 'Alpine']);
+assert.deepEqual(names('terrain-woodland'), ['Forest floor', 'Bluebells']);
 assert.deepEqual(names('terrain-grassland'), ['Grass', 'Lush grass', 'Turf', 'Meadow', 'Flowery grass', 'Soil', 'Mulch', 'Gravel']);
 assert.deepEqual(names('terrain-desert'), ['Sand', 'Red sand', 'Cracked earth']);
 assert.deepEqual(names('terrain-savanna'), ['Savanna grass', 'Dry grass', 'Clay']);
@@ -26,7 +27,7 @@ assert.deepEqual(names('terrain-coastal'), ['Wet sand', 'Pebbles', 'Dune grass']
 assert.deepEqual(names('terrain-cold'), ['Snow', 'Frost', 'Ice']);
 assert.deepEqual(names('terrain-alpine'), ['Alpine meadow', 'Scree', 'Bare rock']);
 assert.ok(tabs.every((g) => itemsIn(g.id).length <= 9 && itemsIn(g.id).every((i) => i.name.length <= 16)));
-ok('Terrain has a tab per biome, Grassland first with Grass; 29 terrains, every tab 9 or fewer, names within 16 characters');
+ok('Terrain has a tab per biome, Grassland first with Grass, then Woodland (#50); 31 terrains, every tab 9 or fewer, names within 16 characters');
 
 // ===== Colors =====
 // New terrains keep a measured distance from every terrain, floor and path; the closest pairs among
@@ -34,7 +35,7 @@ ok('Terrain has a tab per biome, Grassland first with Grass; 29 terrains, every 
 const OLD = new Set(['grass', 'lush-grass', 'dry-grass', 'turf', 'meadow', 'moss', 'flowery-grass', 'soil-dirt', 'mulch', 'clay', 'terrain-gravel', 'terrain-sand']);
 const grounds = CATALOG.flatMap((i) => (i.kind === 'terrain' || i.kind === 'tile' ? [{ id: i.id, name: i.name, color: i.color }] : []));
 const fresh = grounds.filter((g) => CATALOG.find((i) => i.id === g.id)!.kind === 'terrain' && !OLD.has(g.id));
-assert.equal(fresh.length, 17);
+assert.equal(fresh.length, 19); // 17 from #43a, 2 from #50
 const closest = fresh
   .flatMap((a) => grounds.filter((b) => b.id !== a.id).map((b) => ({ d: dist(a.color, b.color), pair: `${a.name} / ${b.name}` })))
   .sort((x, y) => x.d - y.d)[0]!;
@@ -43,7 +44,7 @@ ok(`every new terrain keeps apart from all other grounds (closest ${closest.pair
 // ===== Plants: a Scenery tab per biome (#43) =====
 {
   const scenery = CATEGORIES.find((c) => c.id === 'scenery')!.groups.map((g) => g.id);
-  assert.deepEqual(scenery.slice(-7), ['desert', 'savanna', 'tropical', 'wetland', 'coastal', 'cold', 'alpine']);
+  assert.deepEqual(scenery.slice(-8), ['woodland', 'desert', 'savanna', 'tropical', 'wetland', 'coastal', 'cold', 'alpine']);
   assert.deepEqual(names('desert'), ['Saguaro cactus', 'Barrel cactus', 'Prickly pear', 'Agave', 'Joshua tree', 'Dry bush', 'Dead tree', 'Boulder']);
   assert.deepEqual(names('cold'), ['Snowy pine', 'Snowy tall pine', 'Bare tree', 'Snowy bush', 'Snowy rock', 'Log pile', 'Snowman']);
   assert.deepEqual(names('savanna'), ['Acacia', 'Baobab', 'Thorn bush', 'Golden grass', 'Termite mound', 'Kopje rock']);
@@ -51,7 +52,8 @@ ok(`every new terrain keeps apart from all other grounds (closest ${closest.pair
   assert.deepEqual(names('wetland'), ['Cattails', 'Weeping willow', 'Swamp cypress', 'Mangrove', 'Young mangrove', 'Alder', 'Sedge clump', 'Fallen log']);
   assert.deepEqual(names('alpine'), ['Fir', 'Larch', 'Dwarf pine', 'Rowan', 'Alpine flowers', 'Granite boulder', 'Stone cairn']);
   assert.deepEqual(names('coastal'), ['Marram grass', 'Wind-bent pine', 'Coconut palm', 'Sea grape', 'Driftwood', 'Shore rocks', 'Tide pool', 'Seashells', 'Seaweed', 'Rock arch']);
-  const plants = ['desert', 'savanna', 'tropical', 'wetland', 'coastal', 'cold', 'alpine'].flatMap(itemsIn);
+  assert.deepEqual(names('woodland'), ['Oak', 'Beech', 'Chestnut tree', 'Hazel', 'Holly', 'Toadstools', 'Mossy stump', 'Bramble', 'Woodland fern']);
+  const plants = ['woodland', 'desert', 'savanna', 'tropical', 'wetland', 'coastal', 'cold', 'alpine'].flatMap(itemsIn);
   plants.forEach((i) => {
     assert.equal(i.kind, 'object', i.id);
     assert.ok(i.name.length <= 16, i.id);
@@ -61,7 +63,15 @@ ok(`every new terrain keeps apart from all other grounds (closest ${closest.pair
   const parts = (id: string) => (CATALOG.find((i) => i.id === id) as { parts: readonly unknown[] }).parts.length;
   assert.ok(parts('dead-tree') >= 8 * 3 + 1 && parts('bare-tree') > parts('dead-tree'));
   // the big savanna and tropical trees are built from branches ending in leaf clumps, not one crown
-  ['acacia', 'baobab', 'jungle-tree', 'banyan', 'jackfruit-tree', 'weeping-willow', 'mangrove', 'young-mangrove', 'swamp-cypress'].forEach((id) => assert.ok(parts(id) >= 20, id));
+  ['acacia', 'baobab', 'jungle-tree', 'banyan', 'jackfruit-tree', 'weeping-willow', 'mangrove', 'young-mangrove', 'swamp-cypress', 'woodland-oak', 'beech', 'chestnut-tree'].forEach((id) => assert.ok(parts(id) >= 20, id));
 }
-ok('Scenery has Desert (8), Savanna (6), Tropical (9), Wetland (8), Coastal (10), Cold (7) and Alpine (7) tabs after Sports, unique names within 16 characters; trees branch');
+ok('Scenery has Woodland (9), Desert (8), Savanna (6), Tropical (9), Wetland (8), Coastal (10), Cold (7) and Alpine (7) tabs after Sports, unique names within 16 characters; trees branch');
 console.log('all passed');
+
+// ===== Every item id is used once (#50: the Round tree's id is 'oak', so the woodland Oak is 'woodland-oak') =====
+{
+  const ids = CATALOG.map((i) => i.id);
+  const dupes = ids.filter((id, k) => ids.indexOf(id) !== k);
+  assert.deepEqual(dupes, []);
+  ok(`all ${ids.length} catalog ids are unique`);
+}

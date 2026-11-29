@@ -20,6 +20,7 @@ export type GroupId =
   | 'lamps'
   | 'waterside'
   | 'sports'
+  | 'woodland'
   | 'desert'
   | 'cold'
   | 'savanna'
@@ -58,6 +59,7 @@ export type GroupId =
   | 'finishes'
   | 'floors'
   | 'terrain-grassland'
+  | 'terrain-woodland'
   | 'terrain-desert'
   | 'terrain-savanna'
   | 'terrain-tropical'
@@ -83,6 +85,7 @@ export const CATEGORIES: readonly Category[] = [
       { id: 'lamps', name: 'Lamps' },
       { id: 'waterside', name: 'Waterside' },
       { id: 'sports', name: 'Sports' },
+      { id: 'woodland', name: 'Woodland' },
       { id: 'desert', name: 'Desert' },
       { id: 'savanna', name: 'Savanna' },
       { id: 'tropical', name: 'Tropical' },
@@ -134,6 +137,7 @@ export const CATEGORIES: readonly Category[] = [
     icon: 'soil-dirt',
     groups: [
       { id: 'terrain-grassland', name: 'Grassland' },
+      { id: 'terrain-woodland', name: 'Woodland' },
       { id: 'terrain-desert', name: 'Desert' },
       { id: 'terrain-savanna', name: 'Savanna' },
       { id: 'terrain-tropical', name: 'Tropical' },
@@ -1346,6 +1350,119 @@ const ITEMS: readonly CatalogItem[] = [
     box(0.98, 3.03, 0.04, 2.82, 0.6, 5.7, 0x2f3439),
     box(0.98, 2.97, 0.04, 0.06, 0.6, 5.7, 0xf4f4f0),
     box(0.98, 0.15, 0.04, 5.7, 6.3, 0.7, 0xf4f4f0),
+  ]),
+
+  // Biome plants (#50): Woodland, a temperate forest
+  obj('woodland', 'woodland-oak', 'Oak', 2, 2, [
+    cyl(0.84, 0.84, 0.32, 0.32, 0, 30, 0x5a4632), // a thick, short trunk
+    cyl(0.92, 0.92, 0.16, 0.16, 30, 36, 0x5a4632), // its leader, up to the top clump
+    // four gnarled limbs spreading wide and low, each bending once on its way to its own clump
+    ...([[0, 50], [90, 44], [180, 54], [270, 47]] as const).flatMap(([deg, cz], i) => {
+      const a = (deg * Math.PI) / 180, c = Math.round(Math.cos(a)), sn = Math.round(Math.sin(a));
+      const side = i % 2 ? 0.07 : -0.07;
+      const bx = 1 + c * 0.36 - sn * side, by = 1 + sn * 0.36 + c * side, bz = 30 + (cz - 30) * 0.4; // the bend
+      const cx = 1 + c * 0.66, cy = 1 + sn * 0.66;
+      return [
+        ...limbTo(1 + c * 0.18, 1 + sn * 0.18, 26, bx, by, bz, 3, 0x5a4632, 0.1),
+        ...limbTo(bx, by, bz, cx, cy, cz, 3, 0x5a4632, 0.07),
+        ...crown(cx, cy, 0.33, cz, 0x2f5a24, i % 2 ? 0x3d6b2a : 0x386628, 0x4f7d34),
+      ];
+    }),
+    ...crown(1, 1, 0.33, 66, 0x2f5a24, 0x3d6b2a, 0x5a8a3a),
+  ]),
+  obj('woodland', 'beech', 'Beech', 2, 2, [
+    // a tall, smooth grey trunk with limbs reaching up to a high dome of fresh green clumps
+    ...Array.from({ length: 6 }, (_, k) => cyl(0.9, 0.9, 0.2, 0.2, k * 10, 10, k % 2 ? 0x9a9a90 : 0x8a8a82)),
+    cyl(0.93, 0.93, 0.14, 0.14, 60, 26, 0x9a9a90),
+    ...([[0, 68], [90, 62], [180, 72], [270, 65]] as const).flatMap(([deg, cz], i) => {
+      const a = (deg * Math.PI) / 180, c = Math.round(Math.cos(a)), sn = Math.round(Math.sin(a));
+      const cx = 1 + c * 0.66, cy = 1 + sn * 0.66;
+      return [
+        ...limbTo(1 + c * 0.14, 1 + sn * 0.14, 54, cx, cy, cz, 4, 0x8a8a82, 0.07),
+        ...crown(cx, cy, 0.33, cz, 0x4f7d2a, i % 2 ? 0x5f8f34 : 0x5a8a30, 0x76a843),
+      ];
+    }),
+    ...crown(1, 1, 0.33, 86, 0x4f7d2a, 0x5f8f34, 0x7fb24a),
+  ]),
+  obj('woodland', 'chestnut-tree', 'Chestnut tree', 1, 1, [
+    cyl(0.43, 0.43, 0.14, 0.14, 0, 32, 0x4a3426), // a dark furrowed trunk
+    // two limbs to side clumps and a leader to the top, with spiky green chestnut cases on the clumps
+    ...[0, 180].flatMap((deg, i) => {
+      const c = deg ? -1 : 1, cx = 0.5 + c * 0.27, cz = i ? 40 : 34;
+      return [
+        ...limbTo(0.5 + c * 0.08, 0.5, 26, cx, 0.5, cz, 2, 0x4a3426, 0.05),
+        ...crown(cx, 0.5, 0.22, cz, 0x2a5a24, 0x386a2a, 0x4a7a32),
+        box(cx - 0.05, 0.46, 0.09, 0.08, cz + 0.22 * 90, 4, 0x9ab04a),
+      ];
+    }),
+    cyl(0.46, 0.46, 0.08, 0.08, 32, 44, 0x4a3426),
+    ...crown(0.5, 0.5, 0.25, 76, 0x2a5a24, 0x386a2a, 0x527f36),
+    box(0.45, 0.44, 0.1, 0.1, 76 + 0.25 * 90, 4, 0x9ab04a),
+  ]),
+  obj('woodland', 'hazel', 'Hazel', 1, 1, [
+    // many thin stems fanning out from one clump at the base, each ending in a small tuft of leaves
+    ...[18, 90, 162, 234, 306].flatMap((deg, i) => {
+      const a = (deg * Math.PI) / 180, cx = 0.5 + Math.cos(a) * 0.29, cy = 0.5 + Math.sin(a) * 0.29, cz = 24 + (i * 7) % 12;
+      return [
+        ...limbTo(0.5 + Math.cos(a) * 0.05, 0.5 + Math.sin(a) * 0.05, 0, cx, cy, cz, 4, 0x7a6248, 0.035),
+        ...crown(cx, cy, 0.14, cz, 0x3f6a2a, 0x4f7d34, 0x62903c),
+      ];
+    }),
+  ]),
+  obj('woodland', 'holly', 'Holly', 1, 1, [
+    // a dense dark cone of glossy leaves in tiers, red berries sitting on each tier's edge
+    cyl(0.45, 0.45, 0.1, 0.1, 0, 6, 0x5a4632),
+    cyl(0.12, 0.12, 0.76, 0.76, 6, 14, 0x1f4a2a),
+    cyl(0.2, 0.2, 0.6, 0.6, 20, 14, 0x24563a),
+    cyl(0.28, 0.28, 0.44, 0.44, 34, 12, 0x1f4a2a),
+    cone(0.34, 0.34, 0.32, 0.32, 46, 12, 0x24563a),
+    ...([[0.13, 0.46, 20], [0.74, 0.3, 20], [0.48, 0.81, 20], [0.21, 0.3, 34], [0.73, 0.62, 34], [0.29, 0.6, 46]] as const).map(([x, y, z]) =>
+      box(x, y, 0.06, 0.06, z, 3, 0xd62828)),
+  ]),
+  obj('woodland', 'toadstools', 'Toadstools', 1, 1, [
+    // a little group of red toadstools with white spots, each its own height
+    ...([[0.28, 0.3, 0.22, 14], [0.66, 0.4, 0.17, 10], [0.4, 0.7, 0.13, 7], [0.74, 0.76, 0.1, 5]] as const).flatMap(([x, y, r, h]) => [
+      cyl(x - r * 0.25, y - r * 0.25, r * 0.5, r * 0.5, 0, h, 0xf2ece0), // stem
+      cyl(x - r, y - r, r * 2, r * 2, h, 3, 0xd6302a), // cap
+      cyl(x - r * 0.6, y - r * 0.6, r * 1.2, r * 1.2, h + 3, 2, 0xc8261f),
+      box(x - r * 0.5, y - r * 0.1, r * 0.25, r * 0.25, h + 5, 1, 0xffffff), // white spots
+      box(x + r * 0.15, y - r * 0.45, r * 0.22, r * 0.22, h + 5, 1, 0xffffff),
+      box(x, y + r * 0.25, r * 0.2, r * 0.2, h + 5, 1, 0xffffff),
+    ]),
+  ]),
+  obj('woodland', 'mossy-stump', 'Mossy stump', 1, 1, [
+    // an old cut stump with rings on top, moss creeping over one side, roots spreading into the ground
+    ...([[0, 0.44], [90, 0.4], [180, 0.46]] as const).flatMap(([deg, r]) => {
+      const a = (deg * Math.PI) / 180, c = Math.round(Math.cos(a)), sn = Math.round(Math.sin(a));
+      return limbTo(0.5 + c * r, 0.5 + sn * r, 0, 0.5 + c * 0.25, 0.5 + sn * 0.25, 6, 3, 0x6b4e38, 0.08);
+    }),
+    cyl(0.26, 0.26, 0.48, 0.48, 0, 14, 0x6b4e38),
+    cyl(0.29, 0.29, 0.42, 0.42, 14, 1, 0xc89a64), // the cut top and its rings
+    cyl(0.37, 0.37, 0.26, 0.26, 15, 0.5, 0x9a7244),
+    cyl(0.45, 0.45, 0.1, 0.1, 15.5, 0.5, 0x8a6236),
+    box(0.26, 0.5, 0.2, 0.24, 14, 2, 0x4f7a32), // moss over the edge
+  ]),
+  obj('woodland', 'bramble', 'Bramble', 1, 1, [
+    // a thick leafy mound with short thorny canes arching out over its edge, blackberries along them
+    cyl(0.12, 0.12, 0.76, 0.76, 0, 9, 0x2f5a26),
+    cyl(0.22, 0.22, 0.56, 0.56, 9, 5, 0x3f6a2e),
+    ...[0, 90, 180, 270].flatMap((deg, i) => {
+      const a = (deg * Math.PI) / 180, c = Math.round(Math.cos(a)), sn = Math.round(Math.sin(a));
+      const x = 0.5 + c * 0.3, y = 0.5 + sn * 0.3, z = 9 + (i % 2) * 2;
+      return [
+        ...frond(x, y, z, deg, 0.05, 1, 3, 2, 4, 0x7a4a3a, 0.035),
+        box(x + c * 0.02 - 0.02, y + sn * 0.02 - 0.02, 0.04, 0.04, z + 3, 3, 0x2a1a3a), // a blackberry
+      ];
+    }),
+    ...([[0.36, 0.42], [0.58, 0.6], [0.6, 0.36]] as const).map(([x, y]) => box(x, y, 0.05, 0.05, 14, 3, 0x2a1a3a)),
+  ]),
+  obj('woodland', 'woodland-fern', 'Woodland fern', 1, 1, [
+    // tall upright fronds in a shuttlecock, opening out only at their tips
+    ...[0, 60, 120, 180, 240, 300].flatMap((deg, i) => {
+      const a = (deg * Math.PI) / 180;
+      return frond(0.5 + Math.cos(a) * 0.1, 0.5 + Math.sin(a) * 0.1, 2 * (i % 2), deg, 0.06, 3, 7, 1, 4, i % 2 ? 0x5a9a3a : 0x6aaa44, 0.09);
+    }),
+    cyl(0.45, 0.45, 0.1, 0.1, 0, 6, 0x6a5a3a),
   ]),
 
   // Biome plants (#43): Desert
@@ -2786,6 +2903,8 @@ const ITEMS: readonly CatalogItem[] = [
   { kind: 'terrain', group: 'terrain-grassland', id: 'soil-dirt', name: 'Soil', color: 0x7a5536 },
   { kind: 'terrain', group: 'terrain-grassland', id: 'mulch', name: 'Mulch', color: 0x5b3a24 },
   { kind: 'terrain', group: 'terrain-grassland', id: 'terrain-gravel', name: 'Gravel', color: 0xb09c70 },
+  { kind: 'terrain', group: 'terrain-woodland', id: 'forest-floor', name: 'Forest floor', color: 0x463822, specks: [0x8a5a2a, 0x6a7a34, 0xa06a32] },
+  { kind: 'terrain', group: 'terrain-woodland', id: 'bluebells', name: 'Bluebells', color: 0x4a5a88, specks: [0x3f7a3a, 0x8a8ae0, 0x4f8a44] },
   { kind: 'terrain', group: 'terrain-desert', id: 'terrain-sand', name: 'Sand', color: 0xf0d77a },
   { kind: 'terrain', group: 'terrain-desert', id: 'red-sand', name: 'Red sand', color: 0xe0866a },
   { kind: 'terrain', group: 'terrain-desert', id: 'cracked-earth', name: 'Cracked earth', color: 0xd9b679, specks: [0x8f7350] },
