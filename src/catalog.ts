@@ -319,6 +319,22 @@ const dome = (cx: number, cy: number, r: number, z: number, height: number, dark
     return cyl(cx - rr, cy - rr, rr * 2, rr * 2, z + (height / 6) * i, height / 6, i < 3 ? dark : light);
   });
 
+// A small tree on one tile (#51): a trunk, two limbs to side clumps at different heights along x (or y,
+// when `across`), and a leader up the middle to a top clump; side clump boxes stay clear of the leader
+const sideTree = (trunk: number, leaf: readonly [number, number, number], top: number, opt: { across?: boolean; z?: number; lean?: readonly [number, number]; r?: number; rt?: number } = {}): Part[] => {
+  const { across = false, z = 30, lean = [34, 40], r = 0.23, rt = 0.3 } = opt;
+  const at = (u: number): [number, number] => (across ? [0.5, u] : [u, 0.5]);
+  return [
+    cyl(0.43, 0.43, 0.14, 0.14, 0, z, trunk),
+    ...[1, -1].flatMap((c, i) => {
+      const [x0, y0] = at(0.5 + c * 0.08), [cx, cy] = at(0.5 + c * 0.27), cz = lean[i]!;
+      return [...limbTo(x0, y0, z - 4, cx, cy, cz, 2, trunk, 0.05), ...crown(cx, cy, r, cz, ...leaf)];
+    }),
+    cyl(0.46, 0.46, 0.08, 0.08, z, top - z, trunk),
+    ...crown(0.5, 0.5, rt, top, leaf[0], leaf[1], leaf[2]),
+  ];
+};
+
 // A conifer: stacked cones, each tier narrower than the one below
 const pine = (cx: number, cy: number, r: number, z: number, height: number, color: number, light: number): Part[] =>
   [1, 0.78, 0.55].map((k, i) => {
@@ -1135,35 +1151,63 @@ const ITEMS: readonly CatalogItem[] = [
     ...pine(0.5, 0.5, 0.44, 16, 102, 0x166534, 0x15803d),
   ]),
   obj('trees', 'oak', 'Round tree', 1, 1, [
-    cyl(0.43, 0.43, 0.14, 0.14, 0, 40, 0x7c4a1e),
-    ...crown(0.5, 0.5, 0.46, 36, 0x16a34a, 0x22c55e, 0x4ade80),
+    // a ring of four short limbs, each with a small clump, under one big clump on the leader: a full,
+    // round everyday tree
+    cyl(0.43, 0.43, 0.14, 0.14, 0, 30, 0x7c4a1e),
+    ...[0, 90, 180, 270].flatMap((deg, i) => {
+      const a = (deg * Math.PI) / 180, c = Math.round(Math.cos(a)), sn = Math.round(Math.sin(a));
+      const cx = 0.5 + c * 0.32, cy = 0.5 + sn * 0.32, cz = 34 + (i % 2) * 4;
+      return [...limbTo(0.5 + c * 0.08, 0.5 + sn * 0.08, 28, cx, cy, cz, 2, 0x7c4a1e, 0.045), ...crown(cx, cy, 0.16, cz, 0x16a34a, 0x22c55e, 0x4ade80)];
+    }),
+    cyl(0.46, 0.46, 0.08, 0.08, 30, 24, 0x7c4a1e),
+    ...crown(0.5, 0.5, 0.3, 54, 0x16a34a, 0x22c55e, 0x4ade80),
   ]),
   obj('trees', 'birch', 'Birch', 1, 1, [
-    cyl(0.45, 0.45, 0.1, 0.1, 0, 64, 0xf5f5f4),
-    box(0.45, 0.54, 0.1, 0.01, 10, 2, 0x1f2937), // bark marks
-    box(0.45, 0.54, 0.1, 0.01, 22, 2, 0x1f2937),
-    box(0.45, 0.54, 0.1, 0.01, 34, 2, 0x1f2937),
-    box(0.45, 0.54, 0.1, 0.01, 46, 2, 0x1f2937),
-    ...crown(0.5, 0.5, 0.36, 60, 0x65a30d, 0x84cc16, 0xa3e635),
+    // two slim white stems from one root, leaning apart, banded with dark marks, each with a small airy
+    // clump at its tip
+    ...([[0.42, 0.28, 62, 0.08], [0.58, 0.72, 52, 0.07]] as const).flatMap(([x0, x1, top, t], j) => {
+      const n = 8, pts = Array.from({ length: n + 1 }, (_, k) => [x0 + (x1 - x0) * (k / n) ** 1.6, (top * k) / n] as const);
+      return [
+        ...pts.slice(0, -1).flatMap((p, k) => limbTo(p[0], 0.5, p[1], pts[k + 1]![0], 0.5, pts[k + 1]![1], 1, k % 3 === 2 ? 0x1f2937 : 0xf5f5f4, t)),
+        ...crown(x1, 0.5, j ? 0.18 : 0.2, top, 0x65a30d, 0x84cc16, 0xa3e635),
+      ];
+    }),
   ]),
   obj('trees', 'palm', 'Palm', 1, 1, [
-    cyl(0.46, 0.46, 0.08, 0.08, 0, 30, 0x92400e), // trunk, slimmer toward the top
-    cyl(0.465, 0.465, 0.07, 0.07, 30, 30, 0xa16207),
-    cyl(0.47, 0.47, 0.06, 0.06, 60, 30, 0x92400e),
-    box(0.0, 0.43, 1.0, 0.14, 86, 3, 0x16a34a), // fronds
-    box(0.43, 0.0, 0.14, 1.0, 87, 3, 0x22c55e),
-    box(0.15, 0.15, 0.7, 0.7, 88, 1, 0x15803d),
-    cyl(0.38, 0.38, 0.24, 0.24, 88, 6, 0x166534),
-    cyl(0.42, 0.56, 0.08, 0.08, 82, 5, 0x78350f), // coconuts
-    cyl(0.55, 0.44, 0.08, 0.08, 82, 5, 0x78350f),
+    // a straight ringed trunk, four fronds arching from the top and coconuts under them
+    ...Array.from({ length: 8 }, (_, k) => cyl(0.46 + k * 0.002, 0.46 + k * 0.002, 0.08 - k * 0.004, 0.08 - k * 0.004, k * 11, 11, k % 2 ? 0xa16207 : 0x92400e)),
+    box(0.54, 0.54, 0.07, 0.07, 80, 7, 0x78350f), // coconuts
+    box(0.39, 0.54, 0.07, 0.07, 81, 6, 0x6b2f0c),
+    box(0.54, 0.39, 0.07, 0.07, 79, 7, 0x78350f),
+    ...[0, 90, 180, 270].flatMap((deg, i) => {
+      const a = (deg * Math.PI) / 180;
+      return frond(0.5 + Math.cos(a) * 0.08, 0.5 + Math.sin(a) * 0.08, 88, deg, 0.095, 1, 3, 3, 6, i % 2 ? 0x16a34a : 0x22c55e, 0.16);
+    }),
+    cyl(0.47, 0.47, 0.06, 0.06, 91, 4, 0x15803d),
   ]),
   obj('trees', 'cherry-blossom', 'Cherry blossom', 1, 1, [
-    cyl(0.43, 0.43, 0.14, 0.14, 0, 26, 0x5b3a29),
-    ...crown(0.5, 0.5, 0.48, 22, 0xf472b6, 0xf9a8d4, 0xfbcfe8),
+    // a short dark trunk forking low into limbs that spread wide, holding flat clouds of pink blossom
+    cyl(0.43, 0.43, 0.14, 0.14, 0, 18, 0x5b3a29),
+    ...[1, -1].flatMap((c, i) => {
+      const cx = 0.5 + c * 0.27, cz = i ? 30 : 26;
+      return [
+        ...limbTo(0.5 + c * 0.08, 0.5, 14, cx, 0.5, cz, 2, 0x5b3a29, 0.05),
+        cyl(cx - 0.23, 0.27, 0.46, 0.46, cz, 6, 0xf472b6),
+        cyl(cx - 0.17, 0.33, 0.34, 0.34, cz + 6, 5, 0xf9a8d4),
+      ];
+    }),
+    cyl(0.465, 0.465, 0.07, 0.07, 18, 24, 0x5b3a29),
+    cyl(0.12, 0.12, 0.76, 0.76, 42, 7, 0xf9a8d4), // the top cloud, spreading over both limbs
+    cyl(0.22, 0.22, 0.56, 0.56, 49, 6, 0xfbcfe8),
+    cyl(0.33, 0.33, 0.34, 0.34, 55, 4, 0xfde4ef),
   ]),
   obj('trees', 'maple', 'Maple', 1, 1, [
-    cyl(0.43, 0.43, 0.14, 0.14, 0, 40, 0x5b3a29),
-    ...crown(0.5, 0.5, 0.46, 36, 0xc2410c, 0xea580c, 0xf59e0b),
+    // a trunk that splits into a V, each arm reaching up to its own big clump in autumn red and orange
+    cyl(0.43, 0.43, 0.14, 0.14, 0, 24, 0x5b3a29),
+    ...limbTo(0.42, 0.5, 20, 0.27, 0.5, 46, 4, 0x5b3a29, 0.06),
+    ...crown(0.27, 0.5, 0.23, 46, 0xc2410c, 0xea580c, 0xf59e0b),
+    ...limbTo(0.58, 0.5, 20, 0.73, 0.5, 54, 4, 0x5b3a29, 0.06),
+    ...crown(0.73, 0.5, 0.23, 54, 0xc2410c, 0xea580c, 0xfbbf24),
   ]),
   obj('trees', 'cypress', 'Cypress', 1, 1, [
     cyl(0.45, 0.45, 0.1, 0.1, 0, 8, 0x5b3a29),
@@ -1172,9 +1216,19 @@ const ITEMS: readonly CatalogItem[] = [
     cone(0.35, 0.35, 0.3, 0.3, 94, 10, 0x166534),
   ]),
   obj('trees', 'shade-tree', 'Shade tree', 2, 2, [
-    // a broad crown up high, so the trunk still shows under it from the camera
-    cyl(0.86, 0.86, 0.28, 0.28, 0, 52, 0x6b4423),
-    ...crown(1, 1, 0.8, 46, 0x166534, 0x15803d, 0x22c55e),
+    // a tall brown trunk with four limbs reaching out to the tile's corners, so the crown spreads wide
+    // across the view, and one clump high on top; the trunk still shows under it
+    cyl(0.86, 0.86, 0.28, 0.28, 0, 44, 0x6b4423),
+    cyl(0.92, 0.92, 0.16, 0.16, 44, 44, 0x6b4423),
+    ...([[45, 56], [135, 50], [225, 58], [315, 52]] as const).flatMap(([deg, cz], i) => {
+      const a = (deg * Math.PI) / 180, c = Math.sign(Math.cos(a)), sn = Math.sign(Math.sin(a));
+      const cx = 1 + c * 0.62, cy = 1 + sn * 0.62;
+      return [
+        ...limbTo(1 + c * 0.14, 1 + sn * 0.14, 40, cx, cy, cz, 4, 0x6b4423, 0.08),
+        ...crown(cx, cy, 0.33, cz, 0x166534, i % 2 ? 0x15803d : 0x167a3a, 0x22c55e),
+      ];
+    }),
+    ...crown(1, 1, 0.33, 88, 0x166534, 0x15803d, 0x2fd06a),
   ]),
 
   // Scenery: shrubs

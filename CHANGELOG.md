@@ -16,6 +16,7 @@ Finished, not yet confirmed by Deta:
 - #43e Wetland and Alpine plant tabs: cattails, weeping willow, swamp cypress, mangrove and young mangrove, alder, sedge clump, fallen log; fir, larch, dwarf pine, rowan, alpine flowers, granite boulder, stone cairn (2026-11-29)
 - #43f Coastal tab: marram grass, wind-bent pine, coconut palm, sea grape, driftwood, shore rocks, tide pool, seashells, seaweed, rock arch (2026-11-29)
 - #51a Woodland biome: Forest floor and Bluebells ground, and a Woodland tab with oak, beech, chestnut tree, hazel, holly, toadstools, mossy stump, bramble and woodland fern (2026-11-29)
+- #51b The Trees tab redone with branches: round tree, birch, palm, cherry blossom, maple and shade tree each get their own branching shape; trees already placed take the new look (2026-11-29)
 - #49 Selecting, moving, copying and blueprints no longer take terrain or Canal and Stream water; they stay where they were painted (2026-11-28)
 
 ## Log

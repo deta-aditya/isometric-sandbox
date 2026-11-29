@@ -75,3 +75,11 @@ console.log('all passed');
   assert.deepEqual(dupes, []);
   ok(`all ${ids.length} catalog ids are unique`);
 }
+
+// ===== Grassland's Trees tab is built from branches too (#51), ids unchanged =====
+{
+  const parts = (id: string) => (CATALOG.find((i) => i.id === id) as { parts: unknown[] }).parts.length;
+  assert.deepEqual(names('trees'), ['Pine', 'Tall pine', 'Round tree', 'Birch', 'Palm', 'Cherry blossom', 'Maple', 'Cypress', 'Shade tree']);
+  ['oak', 'birch', 'palm', 'cherry-blossom', 'maple', 'shade-tree'].forEach((id) => assert.ok(parts(id) >= 12, id));
+  ok('the Trees tab keeps its ids; its leafy trees and the palm are built from limbs, stems and fronds');
+}
