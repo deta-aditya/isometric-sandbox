@@ -27,7 +27,7 @@ assert.deepEqual(names('terrain-coastal'), ['Wet sand', 'Pebbles', 'Dune grass']
 assert.deepEqual(names('terrain-cold'), ['Snow', 'Frost', 'Ice']);
 assert.deepEqual(names('terrain-alpine'), ['Alpine meadow', 'Scree', 'Bare rock']);
 assert.ok(tabs.every((g) => itemsIn(g.id).length <= 9 && itemsIn(g.id).every((i) => i.name.length <= 16)));
-ok('Terrain has a tab per biome, Grassland first with Grass, then Woodland (#50); 31 terrains, every tab 9 or fewer, names within 16 characters');
+ok('Terrain has a tab per biome, Grassland first with Grass, then Woodland (#51); 31 terrains, every tab 9 or fewer, names within 16 characters');
 
 // ===== Colors =====
 // New terrains keep a measured distance from every terrain, floor and path; the closest pairs among
@@ -35,7 +35,7 @@ ok('Terrain has a tab per biome, Grassland first with Grass, then Woodland (#50)
 const OLD = new Set(['grass', 'lush-grass', 'dry-grass', 'turf', 'meadow', 'moss', 'flowery-grass', 'soil-dirt', 'mulch', 'clay', 'terrain-gravel', 'terrain-sand']);
 const grounds = CATALOG.flatMap((i) => (i.kind === 'terrain' || i.kind === 'tile' ? [{ id: i.id, name: i.name, color: i.color }] : []));
 const fresh = grounds.filter((g) => CATALOG.find((i) => i.id === g.id)!.kind === 'terrain' && !OLD.has(g.id));
-assert.equal(fresh.length, 19); // 17 from #43a, 2 from #50
+assert.equal(fresh.length, 19); // 17 from #43a, 2 from #51
 const closest = fresh
   .flatMap((a) => grounds.filter((b) => b.id !== a.id).map((b) => ({ d: dist(a.color, b.color), pair: `${a.name} / ${b.name}` })))
   .sort((x, y) => x.d - y.d)[0]!;
@@ -68,7 +68,7 @@ ok(`every new terrain keeps apart from all other grounds (closest ${closest.pair
 ok('Scenery has Woodland (9), Desert (8), Savanna (6), Tropical (9), Wetland (8), Coastal (10), Cold (7) and Alpine (7) tabs after Sports, unique names within 16 characters; trees branch');
 console.log('all passed');
 
-// ===== Every item id is used once (#50: the Round tree's id is 'oak', so the woodland Oak is 'woodland-oak') =====
+// ===== Every item id is used once (#51: the Round tree's id is 'oak', so the woodland Oak is 'woodland-oak') =====
 {
   const ids = CATALOG.map((i) => i.id);
   const dupes = ids.filter((id, k) => ids.indexOf(id) !== k);

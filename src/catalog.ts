@@ -1352,7 +1352,7 @@ const ITEMS: readonly CatalogItem[] = [
     box(0.98, 0.15, 0.04, 5.7, 6.3, 0.7, 0xf4f4f0),
   ]),
 
-  // Biome plants (#50): Woodland, a temperate forest
+  // Biome plants (#51): Woodland, a temperate forest
   obj('woodland', 'woodland-oak', 'Oak', 2, 2, [
     cyl(0.84, 0.84, 0.32, 0.32, 0, 30, 0x5a4632), // a thick, short trunk
     cyl(0.92, 0.92, 0.16, 0.16, 30, 36, 0x5a4632), // its leader, up to the top clump

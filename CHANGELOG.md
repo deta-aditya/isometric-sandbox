@@ -15,7 +15,7 @@ Finished, not yet confirmed by Deta:
 - #43d Savanna and Tropical plant tabs: acacia, baobab, thorn bush, golden grass, termite mound, kopje rock; banana plant, fern, monstera, bird of paradise, jungle tree, tree fern, banyan, jackfruit tree, areca palm (2026-11-28)
 - #43e Wetland and Alpine plant tabs: cattails, weeping willow, swamp cypress, mangrove and young mangrove, alder, sedge clump, fallen log; fir, larch, dwarf pine, rowan, alpine flowers, granite boulder, stone cairn (2026-11-29)
 - #43f Coastal tab: marram grass, wind-bent pine, coconut palm, sea grape, driftwood, shore rocks, tide pool, seashells, seaweed, rock arch (2026-11-29)
-- #50a Woodland biome: Forest floor and Bluebells ground, and a Woodland tab with oak, beech, chestnut tree, hazel, holly, toadstools, mossy stump, bramble and woodland fern (2026-11-29)
+- #51a Woodland biome: Forest floor and Bluebells ground, and a Woodland tab with oak, beech, chestnut tree, hazel, holly, toadstools, mossy stump, bramble and woodland fern (2026-11-29)
 - #49 Selecting, moving, copying and blueprints no longer take terrain or Canal and Stream water; they stay where they were painted (2026-11-28)
 
 ## Log
