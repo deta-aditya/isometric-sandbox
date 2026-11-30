@@ -418,12 +418,17 @@ export const regionPixels = (
         const band = dd / BANK_END;
         // light and shade come in with the slope, so the grass where it starts is not brightened
         const light = 1 + (raw - 1) * Math.min(1, band * 1.8);
-        // the ground turns to earth quickly at the top of the slope (a crisp edge), then darker wet earth
+        // the bank is the ground around it, damp (#52): it darkens quickly at the top of the slope (a crisp
+        // edge), then darker and wetter toward the water, with only a touch of earth in it, so a stream
+        // looks right on snow, sand or forest floor as well as on grass
+        const damp = (k: number, mix: readonly [number, number, number], m: number): [number, number, number] =>
+          [(r0 + (mix[0] - r0) * m) * k, (g0 + (mix[1] - g0) * m) * k, (b0 + (mix[2] - b0) * m) * k];
+        const [tr, tg, tb] = damp(0.82, EARTH, 0.2), [wr, wg, wb] = damp(0.62, WET, 0.3);
         const toEarth = Math.min(1, band / 0.3);
-        let [er, eg, eb] = [r0 + (EARTH[0] - r0) * toEarth, g0 + (EARTH[1] - g0) * toEarth, b0 + (EARTH[2] - b0) * toEarth];
+        let [er, eg, eb] = [r0 + (tr - r0) * toEarth, g0 + (tg - g0) * toEarth, b0 + (tb - b0) * toEarth];
         if (band > 0.55) {
           const t = (band - 0.55) / 0.45;
-          [er, eg, eb] = [EARTH[0] + (WET[0] - EARTH[0]) * t, EARTH[1] + (WET[1] - EARTH[1]) * t, EARTH[2] + (WET[2] - EARTH[2]) * t];
+          [er, eg, eb] = [tr + (wr - tr) * t, tg + (wg - tg) * t, tb + (wb - tb) * t];
         }
         // a few pebbles in the lower part of the slope
         if (band > 0.55 && band < 0.95 && hash(Math.floor(qx * 16), Math.floor(qy * 16)) > 0.975) return [PEBBLE[0] * light, PEBBLE[1] * light, PEBBLE[2] * light];

@@ -17,7 +17,7 @@ let n = 0; const ok = (m: string) => console.log(`ok ${++n} - ${m}`);
 const NARROW_ROADS = ['small-straight', 'small-dashed', 'small-dashed2', 'small-corner', 'small-sharp', 'small-gentle', 'small-t', 'small-cross', 'small-end',
   'small-t-wide', 'small-t-wide-half', 'small-t-medium', 'medium-t-small', 'small-cross-medium', 'small-taper', 'small-turn-right', 'small-turn-left'];
 const DIRT_ROADS = ['dirt-straight', 'dirt-corner', 'dirt-sharp', 'dirt-gentle', 'dirt-t', 'dirt-cross', 'dirt-end', 'dirt-paved'];
-const WHITE = 0xf1f5f9, ASPHALT = 0x44444c, TRACK = 0xa06f30, STRIP = 0x6b8f4a, DIRT = 0xb58139;
+const WHITE = 0xf1f5f9, ASPHALT = 0x44444c, TRACK = 0xa06f30, STRIP = undefined, DIRT = 0xb58139;
 
 // ===== Names and tabs (#31, regrouped in #31b) =====
 const flooring = CATEGORIES.find((c) => c.id === 'flooring')!;
@@ -102,7 +102,7 @@ for (const id of ['small-turn-right']) {
 for (const x of [0.22, 1.78]) assert.equal(colorAt('small-turn-left', x, 0.02), WHITE, `left exit ${x}`);
 ok('dashed narrow roads, the full and one-side Narrow T wide, and turns down to narrow carry the right lines');
 
-// dirt roads: tracks and grassy strip line up across every open side of every dirt piece
+// dirt roads: tracks and the open middle strip (nothing drawn, the ground shows: #52) line up across every open side of every dirt piece
 const across = { track: [0.5, 1.5], strip: [1] };
 const sideCheck = (id: string, side: 'w' | 'e' | 'n' | 's') => {
   const { w, h } = getObjectDef(id);

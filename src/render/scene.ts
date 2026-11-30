@@ -36,6 +36,7 @@ import {
 } from '../world';
 import { pointFromView, pointToView, sizeInView } from '../view';
 import { type WorldTile, drawFloorPieces, floorPieces, isPlain } from './floors';
+import { type Ground, LAWN } from './patterns';
 import { createTerrainLayer } from './terrainLayer';
 import { drawCanalOpening, drawCanalSunk, drawCanalTop, drawCulvertOpening, drawCulvertSunk, drawCulvertTops, drawJointOpening, drawJointSunk, drawJointTops, waterLayers } from './water';
 import { drawObject } from './draw';
@@ -103,7 +104,21 @@ const drawFloorsInto = (
     const w = pointFromView({ x: t.x + 0.5, y: t.y + 0.5 }, state.view, world);
     textured.push({ wx: Math.floor(w.x), wy: Math.floor(w.y), defId: t.defId, color: c });
   });
-  drawFloorPieces(g, floorPieces(textured, floorAt, keep), toView, lines);
+  // the ground under a world tile: its terrain, or the map's ground
+  const terrainAt = terrainIndex(state);
+  const groundAt = (wx: number, wy: number): Ground => {
+    const p = toView(wx + 0.5, wy + 0.5);
+    return groundOf(terrainAt.get(`${Math.floor(p.x)},${Math.floor(p.y)}`) ?? state.ground);
+  };
+  drawFloorPieces(g, floorPieces(textured, floorAt, keep, groundAt), toView, lines);
+};
+const groundOf = (id: string): Ground => (isTerrain(id) ? getTerrainDef(id) : LAWN);
+// terrain by cell, made once per terrain list (chunks of one frame share it)
+const terrainIndexes = new WeakMap<State['terrain'], ReadonlyMap<string, string>>();
+const terrainIndex = (state: State): ReadonlyMap<string, string> => {
+  let m = terrainIndexes.get(state.terrain);
+  if (!m) terrainIndexes.set(state.terrain, (m = new Map(state.terrain.map((t) => [`${t.x},${t.y}`, t.defId] as const))));
+  return m;
 };
 const floorIndex = (state: State): ReadonlyMap<string, string> => new Map(state.tiles.map((t) => [`${t.x},${t.y}`, t.defId] as const));
 

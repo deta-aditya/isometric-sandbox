@@ -18,6 +18,7 @@ Finished, not yet confirmed by Deta:
 - #51a Woodland biome: Forest floor and Bluebells ground, and a Woodland tab with oak, beech, chestnut tree, hazel, holly, toadstools, mossy stump, bramble and woodland fern (2026-11-29)
 - #51b The Trees tab redone with branches: round tree, birch, palm, cherry blossom, maple and shade tree each get their own branching shape; trees already placed take the new look (2026-11-29)
 - #49 Selecting, moving, copying and blueprints no longer take terrain or Canal and Stream water; they stay where they were painted (2026-11-28)
+- #52 Paths, dirt roads and streams suit every ground: Dirt and Leafy dirt fade into whatever is around them, Overgrown grows the ground under it through its stones, the dirt road's middle strip shows the ground, and stream banks are a damp shade of the ground (2026-11-30)
 
 ## Log
 

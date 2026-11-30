@@ -8,7 +8,10 @@ import { shade } from './shapes';
 export type PatternMark = Readonly<{ pts: readonly (readonly [number, number])[]; color: number; alpha?: number }>;
 // a pattern gets its world tile, its color and what lies around it (near(dx, dy): the floor on the world
 // tile at that offset, if any)
-type Pattern = (wx: number, wy: number, color: number, near: Near) => PatternMark[];
+// the ground under a floor tile: its color and the specks it is dotted with, if any
+export type Ground = Readonly<{ color: number; specks?: readonly number[] }>;
+export const LAWN: Ground = { color: 0x3a7d44 };
+type Pattern = (wx: number, wy: number, color: number, near: Near, ground?: Ground) => PatternMark[];
 
 // a stable 0..1 number for a world tile and a salt
 const mix = (h: number, v: number): number => {
@@ -143,39 +146,45 @@ const marble: Pattern = (wx, wy, color) => {
   return out;
 };
 
-// Overgrown path: old flagstones with grass in the joints and tufts creeping over the edges
-const OG_GRASS = [0x4f8a3c, 0x5f9a46, 0x3f7a34] as const;
-const overgrown: Pattern = (wx, wy, color) => {
-  const out = flagstones(0.1, () => 0x4a7d36)(wx, wy, color, () => undefined);
+// Overgrown path: old flagstones with the ground growing up through them (#52): the joints and the
+// tufts creeping over the stones are the ground under the path in a few shades (grass on a lawn, drifts
+// on snow, sand on sand), with now and then a speck of what grows or lies on that ground (flowers,
+// fallen leaves)
+const overgrown: Pattern = (wx, wy, color, near, ground = LAWN) => {
+  const out = flagstones(0.1, () => shade(ground.color, 0.9))(wx, wy, color, near, ground);
+  const tones = [ground.color, lighten(ground.color, 0.08), shade(ground.color, 0.88)] as const;
   const n = 3 + Math.floor(hash(wx, wy, 77) * 5);
   for (let i = 0; i < n; i++) {
     const cu = hash(wx, wy, i * 5 + 30), cv = hash(wx, wy, i * 5 + 31);
     const r = 0.07 + hash(wx, wy, i * 5 + 32) * 0.12;
-    const g = OG_GRASS[Math.floor(hash(wx, wy, i * 5 + 33) * OG_GRASS.length)]!;
+    const g = tones[Math.floor(hash(wx, wy, i * 5 + 33) * tones.length)]!;
     // a tuft: a few overlapping blobs (clipped to the tile's shape when drawn)
     for (let b = 0; b < 3; b++) {
       const du = (hash(wx, wy, i * 5 + 40 + b) - 0.5) * r * 1.4, dv = (hash(wx, wy, i * 5 + 50 + b) - 0.5) * r * 1.4;
-      out.push(blob(cu + du, cv + dv, r * (0.6 + b * 0.15), 7, b === 1 ? lighten(g, 0.1) : g));
+      out.push(blob(cu + du, cv + dv, r * (0.6 + b * 0.15), 7, b === 1 ? lighten(g, 0.06) : g));
     }
+    const specks = ground.specks;
+    if (specks && hash(wx, wy, i * 5 + 34) < 0.6)
+      out.push(blob(cu, cv, 0.025 + r * 0.15, 5, specks[Math.floor(hash(wx, wy, i * 5 + 35) * specks.length)]!));
   }
   return out;
 };
 
-// Dirt path: packed earth with specks and a few sprouts; grass creeps in over every edge that faces
-// bare ground (fringe below)
-const GRASS_EDGE = [0x3a7d44, 0x447f42, 0x4b8f4f] as const;
-const dirtPath: Pattern = (wx, wy, color, near) => {
-  const out = specks(16, 0.05, [0.78, 1.1, 1.18])(wx, wy, color, near);
-  const sprouts = Math.floor(hash(wx, wy, 90) * 3);
-  for (let i = 0; i < sprouts; i++)
-    out.push(blob(0.25 + hash(wx, wy, 91 + i) * 0.5, 0.25 + hash(wx, wy, 95 + i) * 0.5, 0.035 + hash(wx, wy, 99 + i) * 0.04, 6, GRASS_EDGE[1 + (i % 2)]!));
+// Dirt path: packed earth with specks and a few darker crumbs. Its edges facing bare ground are ragged
+// and open (raggedEdge below), so the ground around shows through them on any terrain (#52)
+const dirtPath: Pattern = (wx, wy, color, near, ground) => {
+  const out = specks(16, 0.05, [0.78, 1.1, 1.18])(wx, wy, color, near, ground);
+  const crumbs = Math.floor(hash(wx, wy, 90) * 3);
+  for (let i = 0; i < crumbs; i++)
+    out.push(blob(0.25 + hash(wx, wy, 91 + i) * 0.5, 0.25 + hash(wx, wy, 95 + i) * 0.5, 0.03 + hash(wx, wy, 99 + i) * 0.03, 6, shade(color, 0.72)));
   return out;
 };
 
-// Grass creeping in over an edge that faces bare ground (a straight side or a diagonal cut): a ragged
-// band reaching in from the edge, with tufts. Keyed by where the edge lies in the world, so it is the
-// same from every side.
-export const fringe = (wx: number, wy: number, [a, b]: readonly [readonly [number, number], readonly [number, number]], outline: readonly (readonly [number, number])[]): PatternMark[] => {
+// A ragged line just inside an edge that faces bare ground (a straight side or a diagonal cut), from its
+// first corner to its second: the earth stops along it, and the ground shows between it and the edge.
+// Keyed by where the edge lies in the world, so it is the same from every side and the two tiles that
+// share a corner agree on it.
+export const raggedEdge = (wx: number, wy: number, [a, b]: readonly [readonly [number, number], readonly [number, number]], outline: readonly (readonly [number, number])[]): (readonly [number, number])[] => {
   const cx = outline.reduce((s, p) => s + p[0], 0) / outline.length, cy = outline.reduce((s, p) => s + p[1], 0) / outline.length;
   const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
   let nx = -(b[1] - a[1]) / len, ny = (b[0] - a[0]) / len;
@@ -183,22 +192,13 @@ export const fringe = (wx: number, wy: number, [a, b]: readonly [readonly [numbe
   if ((cx - mx) * nx + (cy - my) * ny < 0) { nx = -nx; ny = -ny; } // point inward
   const kx = Math.round((wx + mx) * 8), ky = Math.round((wy + my) * 8);
   const n = Math.max(3, Math.round(len * 8));
-  const depth = (i: number) => 0.06 + hash(kx, ky, i) * 0.16;
-  const at = (t: number, d: number) => [a[0] + (b[0] - a[0]) * t + nx * d, a[1] + (b[1] - a[1]) * t + ny * d] as const;
-  const pts: (readonly [number, number])[] = [at(0, -0.01)];
-  for (let i = 0; i <= n; i++) pts.push(at(i / n, depth(i)));
-  pts.push(at(1, -0.01));
-  const out: PatternMark[] = [{ pts, color: GRASS_EDGE[0] }];
-  for (let i = 0; i < Math.max(2, Math.round(len * 4)); i++) {
-    const t = hash(kx, ky, 40 + i), d = depth(Math.round(t * n)) * (0.6 + hash(kx, ky, 60 + i) * 0.7);
-    const [u, v] = at(t, d);
-    out.push(blob(u, v, 0.04 + hash(kx, ky, 80 + i) * 0.05, 7, GRASS_EDGE[1 + (i % 2)]!));
-  }
-  return out;
+  // the depth eases to nothing at the corners, so neighbors along the edge meet without a step
+  const depth = (i: number) => (0.03 + hash(kx, ky, i) * 0.13) * Math.min(1, (Math.min(i, n - i) / n) * 6);
+  return Array.from({ length: n + 1 }, (_, i) => [a[0] + ((b[0] - a[0]) * i) / n + nx * depth(i), a[1] + ((b[1] - a[1]) * i) / n + ny * depth(i)] as const);
 };
 
-// floors whose edges blend into the ground: grass creeps in over every edge facing bare ground, and
-// those edges take the lawn's grid line instead of a darker shade of the floor
+// floors whose edges blend into the ground: every edge facing bare ground is ragged and open, with no
+// outline of its own (the ground's grid line shows there)
 export const BLENDS_INTO_GROUND: ReadonlySet<string> = new Set(['dirt', 'leafy-dirt']);
 
 // Crazy paving: irregular stones of every size and angle in mortar. The stones are the Voronoi cells of
@@ -263,11 +263,11 @@ const leavesOf = (tx: number, ty: number) =>
     len: 0.08 + hash(tx, ty, 123 + i * 5) * 0.05, a: hash(tx, ty, 124 + i * 5) * Math.PI,
     c: LEAVES[Math.floor(hash(tx, ty, 125 + i * 5) * LEAVES.length)]!, order: hash(tx, ty, 126 + i * 5),
   }));
-const leafyDirt: Pattern = (wx, wy, color, near) => {
+const leafyDirt: Pattern = (wx, wy, color, near, ground) => {
   const leaves = [-1, 0, 1].flatMap((dx) => [-1, 0, 1].flatMap((dy) => leavesOf(wx + dx, wy + dy)))
     .filter((l) => l.u > wx - l.len && l.u < wx + 1 + l.len && l.v > wy - l.len && l.v < wy + 1 + l.len)
     .sort((a, b) => a.order - b.order);
-  return [...dirtPath(wx, wy, color, near), ...leaves.map((l) => lens(l.u - wx, l.v - wy, l.len, l.a, l.c, 0.48))];
+  return [...dirtPath(wx, wy, color, near, ground), ...leaves.map((l) => lens(l.u - wx, l.v - wy, l.len, l.a, l.c, 0.48))];
 };
 
 // Diamond plate: tread plate with small raised lugs, 7 by 7 per tile
@@ -355,7 +355,7 @@ export const PATTERNS: Readonly<Record<string, Pattern>> = {
   dirt: dirtPath,
   deck: planks(3, 0.05),
   asphalt: specks(40, 0.025, [0.82, 1.12, 1.2]),
-  concrete: (wx, wy, c, near) => [...grid(1, 0.025)(wx, wy, c, near), ...specks(14, 0.025, [0.92, 1.05], 0.8)(wx, wy, c, near)],
+  concrete: (wx, wy, c, near, gr) => [...grid(1, 0.025)(wx, wy, c, near, gr), ...specks(14, 0.025, [0.92, 1.05], 0.8)(wx, wy, c, near, gr)],
   'red-brick': bricks(4, 0.04),
   cobblestone: cobbles,
   'overgrown-path': overgrown,

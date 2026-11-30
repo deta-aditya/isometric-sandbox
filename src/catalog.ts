@@ -717,29 +717,30 @@ const roadEnd = (width: number, r: number): Mark[] => {
 // ===== Narrow roads and dirt roads (#31), both 2 across =====
 // Narrow roads are paved with an edge line on each side and no center line (see laneLines), so they come
 // from the paved helpers above. Dirt roads are packed ochre earth, picked to sit apart from the Dirt path
-// tile and the Dirt terrain, worn into two wheel tracks with a grassy strip between them.
+// tile and the Dirt terrain, worn into two wheel tracks with a strip between them where nothing is drawn,
+// so the ground under the road shows there (grass on a lawn, snow on snow: #52).
 const DIRT = 0xb58139;
 const TRACK = 0xa06f30;
-const STRIP = 0x6b8f4a;
-// the worn parts of a dirt road across it, from its y = 0 side: two wheel tracks and the grassy middle
-const DIRT_BANDS: readonly (readonly [number, number, number])[] = [[0.34, 0.66, TRACK], [1.34, 1.66, TRACK], [0.88, 1.12, STRIP]];
-const dirtStraight: Mark[] = [rectMark(0, 0, 1, SMALL, DIRT), ...DIRT_BANDS.map(([a, b, c]) => rectMark(0, a, 1, b, c))];
+// the worn parts of a dirt road across it, from its y = 0 side: two wheel tracks; and the open middle
+const DIRT_BANDS: readonly (readonly [number, number, number])[] = [[0.34, 0.66, TRACK], [1.34, 1.66, TRACK]];
+const STRIP: readonly [number, number] = [0.88, 1.12];
+const dirtStraight: Mark[] = [rectMark(0, 0, 1, STRIP[0], DIRT), rectMark(0, STRIP[1], 1, SMALL, DIRT), ...DIRT_BANDS.map(([a, b, c]) => rectMark(0, a, 1, b, c))];
 // a dirt curve like `curve`, its tracks and strip following round
 const dirtCurve = (inner: number) => {
   const size = inner + SMALL;
   const [a0, a1] = [-Math.PI / 2, 0];
-  const marks = [sector(0, size, inner, size, a0, a1, DIRT), ...DIRT_BANDS.map(([a, b, c]) => sector(0, size, size - b, size - a, a0, a1, c))];
+  const marks = [sector(0, size, inner, size - STRIP[1], a0, a1, DIRT), sector(0, size, size - STRIP[0], size, a0, a1, DIRT), ...DIRT_BANDS.map(([a, b, c]) => sector(0, size, size - b, size - a, a0, a1, c))];
   const inside = (x: number, y: number) => {
     const r = Math.hypot(x, y - size);
     return x >= 0 && y <= size && r > inner && r < size;
   };
   return { marks, cells: cellsWhere(size, size, inside), size };
 };
-// the end of a dirt road, rounded like `roadEnd`, its tracks and strip stopping short of the round
+// the end of a dirt road, rounded like `roadEnd`, its tracks and open strip stopping short of the round
 const dirtEnd = (r: number): Mark[] => {
   const a = Math.PI / 2;
   return [
-    { pts: [[0, 0], ...arcPoints(1 - r, r, r, -a, 0), ...arcPoints(1 - r, SMALL - r, r, 0, a), [0, SMALL]], color: DIRT },
+    { pts: [[0, 0], ...arcPoints(1 - r, r, r, -a, 0), ...arcPoints(1 - r, SMALL - r, r, 0, a), [0, SMALL], [0, STRIP[1]], [0.45, STRIP[1]], [0.45, STRIP[0]], [0, STRIP[0]]], color: DIRT },
     ...DIRT_BANDS.map(([y0, y1, c]) => rectMark(0, y0, 0.45, y1, c)),
   ];
 };
@@ -747,7 +748,9 @@ const dirtEnd = (r: number): Mark[] => {
 // asphalt with its edge lines to x = 1
 const ragged: MarkPoint[] = [[0.62, 0], [0.5, 0.18], [0.6, 0.4], [0.46, 0.62], [0.58, 0.86], [0.44, 1.08], [0.6, 1.3], [0.48, 1.52], [0.58, 1.76], [0.5, 2]];
 const dirtToPaved: Mark[] = [
-  rectMark(0, 0, 1, SMALL, DIRT),
+  rectMark(0, 0, 1, STRIP[0], DIRT),
+  rectMark(0, STRIP[1], 1, SMALL, DIRT),
+  rectMark(0.5, STRIP[0], 1, STRIP[1], DIRT),
   ...DIRT_BANDS.map(([a, b, c]) => rectMark(0, a, 0.5, b, c)),
   { pts: [[1, 0], ...ragged, [1, SMALL]], color: ASPHALT },
   rectMark(0.66, EDGE[0], 1, EDGE[1], ROAD_LINE),
@@ -755,7 +758,8 @@ const dirtToPaved: Mark[] = [
 ];
 // A dirt junction, a T leaving through +y or a cross. At each open corner the near tracks (radius 0.5)
 // and the far ones (radius 1.5) curve from one road into the next, as turning wheels wear them; a T's
-// closed side keeps its far track straight through. Grassy strips end in a round tip just inside.
+// closed side keeps its far track straight through. The open strips end in a round tip just inside: the
+// earth is one square with a notch cut in from each open side.
 const dirtJunction = (cross: boolean): Mark[] => {
   const [a, b] = [0.34, 0.66];
   const q = Math.PI / 2;
@@ -763,19 +767,22 @@ const dirtJunction = (cross: boolean): Mark[] => {
     ? [[0, 0, 0], [SMALL, 0, q], [SMALL, SMALL, 2 * q], [0, SMALL, 3 * q]]
     : [[SMALL, SMALL, 2 * q], [0, SMALL, 3 * q]];
   const arcs = corners.flatMap(([cx, cy, a0]) => [sector(cx, cy, a, b, a0, a0 + q, TRACK), sector(cx, cy, 1 + a, 1 + b, a0, a0 + q, TRACK)]);
-  const tips: Record<'w' | 'e' | 's' | 'n', readonly [number, number, number, number, number, number, number]> = {
-    w: [0, 0.88, 0.25, 1.12, 0.25, 1, -q],
-    e: [1.75, 0.88, 2, 1.12, 1.75, 1, q],
-    s: [0.88, 1.75, 1.12, 2, 1, 1.75, 2 * q],
-    n: [0.88, 0, 1.12, 0.25, 1, 0.25, 0],
+  // a notch in from the middle of a side: along the side's edge, in 0.25, round a half circle, back out
+  const notch = (side: 'n' | 'e' | 's' | 'w'): MarkPoint[] => {
+    const [lo, hi] = STRIP, d = 0.25, rr = (hi - lo) / 2, m = SMALL / 2;
+    const half = (cx: number, cy: number, from: number) => arcPoints(cx, cy, rr, from, from - Math.PI);
+    switch (side) {
+      case 'n': return [[lo, 0], [lo, d], ...half(m, d, Math.PI), [hi, d], [hi, 0]];
+      case 'e': return [[SMALL, lo], [SMALL - d, lo], ...half(SMALL - d, m, -q), [SMALL - d, hi], [SMALL, hi]];
+      case 's': return [[hi, SMALL], [hi, SMALL - d], ...half(m, SMALL - d, 0), [lo, SMALL - d], [lo, SMALL]];
+      case 'w': return [[0, hi], [d, hi], ...half(d, m, q), [d, lo], [0, lo]];
+    }
   };
-  const tip = ([x0, y0, x1, y1, cx, cy, a0]: (typeof tips)['w']): Mark[] =>
-    [rectMark(x0, y0, x1, y1, STRIP), sector(cx, cy, 0, 0.12, a0, a0 + Math.PI, STRIP)];
+  const earth: MarkPoint[] = [[0, 0], ...(cross ? notch('n') : []), [SMALL, 0], ...notch('e'), [SMALL, SMALL], ...notch('s'), [0, SMALL], ...notch('w')];
   return [
-    rectMark(0, 0, SMALL, SMALL, DIRT),
+    { pts: earth, color: DIRT },
     ...(cross ? [] : [rectMark(0, a, SMALL, b, TRACK)]),
     ...arcs,
-    ...tip(tips.w), ...tip(tips.e), ...tip(tips.s), ...(cross ? tip(tips.n) : []),
   ];
 };
 // a medium road narrowing to a narrow one over 2 tiles: its y = 0 side runs straight, so the narrow road

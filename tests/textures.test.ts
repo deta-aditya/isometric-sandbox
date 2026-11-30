@@ -3,7 +3,6 @@ import { CATALOG, getTileDef, itemsIn } from '../src/catalog.ts';
 import { type FloorPiece, type WorldTile, floorPieces, isPlain } from '../src/render/floors.ts';
 import { clip } from '../src/render/diagonals.ts';
 import { BLENDS_INTO_GROUND, PATTERNS } from '../src/render/patterns.ts';
-import { GRID_LINE } from '../src/render/shapes.ts';
 let n = 0; const ok = (m: string) => console.log(`ok ${++n} - ${m}`);
 
 // a little world of floors from a picture: one letter per tile, '.' for bare ground
@@ -134,29 +133,41 @@ ok('a band of steps and a single jog take diagonal edges on both sides');
 }
 ok('only one path type joins itself diagonally; floors stay square');
 
-// ===== The dirt path blends into the grass =====
+// ===== The dirt path blends into any ground (#52) =====
 {
   const ps = world(['.....', '.ddd.', '.dds.', '.....'], { d: 'dirt', s: 'stone' });
-  // a grassy band per open half side (sides are split at their middle, where a diagonal may meet them)
-  const fringeOf = (p: FloorPiece) => p.marks.filter((m) => m.color === 0x3a7d44 && m.pts.length >= 6).length;
-  // the middle-top tile has grass only on its top side; the tile beside the stone path none there
-  const top = pieceAt(ps, 2, 1)[0]!;
-  assert.equal(fringeOf(top), 2);
-  const byStone = pieceAt(ps, 2, 2)[0]!;
-  assert.equal(fringeOf(byStone), 2, 'grass from below only, not from the stone path');
-  // edges facing bare ground take the lawn's grid line; edges against floors the dirt's own outline
-  const open = top.edges.filter((e) => e.color === GRID_LINE);
-  assert.equal(open.length, 1);
-  assert.ok(open.every((e) => e.a[1] === 0 && e.b[1] === 0));
-  // a stone path never grows grass
-  const stone = pieceAt(ps, 3, 2)[0]!;
-  assert.ok(stone.edges.every((e) => e.color !== GRID_LINE));
-  // diagonal dirt edges grow grass too
+  const top = pieceAt(ps, 2, 1)[0]!, byStone = pieceAt(ps, 2, 2)[0]!, stone = pieceAt(ps, 3, 2)[0]!;
+  // an edge facing bare ground has no outline and the earth stops short of it along a ragged line, so the
+  // ground shows there; edges against other floors keep the dirt's own outline and a straight fill
+  const ragged = (p: FloorPiece) => p.fill.length > p.outline.length;
+  assert.ok(ragged(top) && top.edges.length === 3 && top.edges.every((e) => !(e.a[1] === 0 && e.b[1] === 0)));
+  assert.ok(ragged(byStone) && byStone.edges.length === 3, 'open only toward the bare ground below');
+  assert.ok(area(top.fill) < area(top.outline) && area(top.fill) > 0.85 * area(top.outline));
+  assert.ok(top.fill.every(([u, v]) => u >= -1e-9 && u <= 1 + 1e-9 && v >= -1e-9 && v <= 1 + 1e-9), 'inside the tile');
+  // no grass is painted on it anywhere
+  assert.ok([top, byStone].every((p) => p.marks.every((m) => m.color !== 0x3a7d44)));
+  // a stone path keeps every edge and a full fill
+  assert.ok(!ragged(stone) && stone.edges.length === 4);
+  // diagonal dirt edges are ragged too
   const diag = world(['d..', '.d.', '..d'], { d: 'dirt' });
-  const mid = pieceAt(diag, 1, 1)[0]!;
-  assert.ok(fringeOf(mid) >= 2);
+  assert.ok(ragged(pieceAt(diag, 1, 1)[0]!));
 }
-ok('the dirt path grows grass on edges facing bare ground, straight or diagonal, and nowhere else');
+ok('the dirt path is ragged and open on edges facing bare ground, straight or diagonal, and nowhere else');
+
+// ===== Overgrown paths grow the ground under them (#52) =====
+{
+  const tiles: WorldTile[] = [{ wx: 3, wy: 3, defId: 'overgrown-path', color: getTileDef('overgrown-path').color }];
+  const snow = { color: 0xe4edff };
+  const onLawn = floorPieces(tiles, () => undefined)[0]!, onSnow = floorPieces(tiles, () => undefined, () => true, () => snow)[0]!;
+  const colors = (p: FloorPiece) => new Set(p.marks.map((m) => m.color));
+  assert.ok(colors(onSnow).has(snow.color) && !colors(onSnow).has(0x3a7d44), 'tufts of snow on snow');
+  assert.ok(colors(onLawn).has(0x3a7d44), 'tufts of grass on the lawn');
+  // a ground with specks scatters a few of them over the stones
+  const flowers = { color: 0x4a8a46, specks: [0xf2c94c] };
+  const many = Array.from({ length: 12 }, (_, i) => floorPieces([{ ...tiles[0]!, wx: i }], () => undefined, () => true, () => flowers)[0]!);
+  assert.ok(many.some((p) => colors(p).has(0xf2c94c)));
+}
+ok('overgrown paths take their joints and tufts from the ground under them, specks included');
 
 // ===== More paths: Crazy paving, Leafy dirt path and four metal paths =====
 const NEW_PATHS = ['crazy-paving', 'leafy-dirt', 'diamond-plate', 'steel-grating', 'perforated-metal', 'rusty-steel'];
