@@ -9,18 +9,37 @@ Each entry has the date it was logged and the todo numbers it covers, so it can 
 ## Waiting to be logged
 
 Finished, not yet confirmed by Deta:
-- #43a Biome ground (8 Terrain tabs, 17 new terrains) and a tidier New game dialog with a Biome choice (2026-11-28)
-- #43b Grid lines take a shade of the ground under them, so they are soft on snow and sand (2026-11-28)
-- #43c Desert and Cold plant tabs: cacti, agave, Joshua tree, dry bush, dead tree, boulder; snowy pines, bare tree, snowy bush and rock, log pile, snowman (2026-11-28)
-- #43d Savanna and Tropical plant tabs: acacia, baobab, thorn bush, golden grass, termite mound, kopje rock; banana plant, fern, monstera, bird of paradise, jungle tree, tree fern, banyan, jackfruit tree, areca palm (2026-11-28)
-- #43e Wetland and Alpine plant tabs: cattails, weeping willow, swamp cypress, mangrove and young mangrove, alder, sedge clump, fallen log; fir, larch, dwarf pine, rowan, alpine flowers, granite boulder, stone cairn (2026-11-29)
-- #43f Coastal tab: marram grass, wind-bent pine, coconut palm, sea grape, driftwood, shore rocks, tide pool, seashells, seaweed, rock arch (2026-11-29)
-- #51a Woodland biome: Forest floor and Bluebells ground, and a Woodland tab with oak, beech, chestnut tree, hazel, holly, toadstools, mossy stump, bramble and woodland fern (2026-11-29)
-- #51b The Trees tab redone with branches: round tree, birch, palm, cherry blossom, maple and shade tree each get their own branching shape; trees already placed take the new look (2026-11-29)
-- #49 Selecting, moving, copying and blueprints no longer take terrain or Canal and Stream water; they stay where they were painted (2026-11-28)
-- #52 Paths, dirt roads and streams suit every ground: Dirt and Leafy dirt fade into whatever is around them, Overgrown grows the ground under it through its stones, the dirt road's middle strip shows the ground, and stream banks are a damp shade of the ground (2026-11-30)
+- (none)
 
 ## Log
+
+### 2026-11-30: Biomes, new plants, branching trees and ground that fits
+
+**Biomes** (#43a, #51a)
+- Nine biomes, each with its own Terrain tab: Grassland, Woodland, Desert, Savanna, Tropical, Wetland, Coastal, Cold and Alpine.
+- 19 new grounds, among them Forest floor, Bluebells, Red sand, Cracked earth, Jungle floor, Marsh grass, Mud, Wet sand, Pebbles, Snow, Ice, Scree and Bare rock. Mix them freely on any map.
+- New game is tidier and has a Biome choice for the ground a map starts with.
+
+**Plants and nature** (#43c, #43d, #43e, #43f, #51a)
+- Woodland: oak, beech, chestnut tree, hazel, holly, toadstools, mossy stump, bramble and woodland fern.
+- Desert: saguaro, barrel cactus, prickly pear, agave, Joshua tree, dry bush, dead tree and boulder.
+- Savanna: acacia, baobab, thorn bush, golden grass, termite mound and kopje rock.
+- Tropical: banana plant, fern, monstera, bird of paradise, jungle tree, tree fern, banyan, jackfruit tree and areca palm.
+- Wetland: cattails, weeping willow, swamp cypress, mangrove and young mangrove, alder, sedge clump and fallen log.
+- Coastal: marram grass, wind-bent pine, coconut palm, sea grape, driftwood, shore rocks, tide pool, seashells, seaweed and a rock arch.
+- Cold: snowy pines, bare tree, snowy bush and rock, log pile and a snowman.
+- Alpine: fir, larch, dwarf pine, rowan, alpine flowers, granite boulder and stone cairn.
+
+**Trees** (#51b)
+- The Trees tab is redone with real branches: round tree, birch, palm, cherry blossom, maple and shade tree each grow their own shape. Trees you already placed get the new look.
+
+**Ground and paths** (#43b, #52)
+- Grid lines take a shade of the ground they cross, so they stay soft on snow and sand.
+- Dirt and Leafy dirt fade into whatever ground is around them, Overgrown grows that ground up between its stones, and the dirt road's middle strip shows the ground under it.
+- Stream banks are a damp shade of the ground they run through, so streams look right on snow, sand or forest floor.
+
+**Tools** (#49)
+- Selecting, moving, copying and blueprints leave terrain and Canal and Stream water where they were painted.
 
 ### 2026-11-27: Roads, tracks, school rooms, textured ground and wall finishes
 
