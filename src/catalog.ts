@@ -20,6 +20,9 @@ export type GroupId =
   | 'lamps'
   | 'waterside'
   | 'sports'
+ | 'fields'
+ | 'farm'
+ | 'orchard'
   | 'woodland'
   | 'desert'
   | 'cold'
@@ -85,6 +88,9 @@ export const CATEGORIES: readonly Category[] = [
       { id: 'lamps', name: 'Lamps' },
       { id: 'waterside', name: 'Waterside' },
       { id: 'sports', name: 'Sports' },
+      { id: 'fields', name: 'Fields' }, // crops, laid a tile at a time by dragging (#41)
+      { id: 'farm', name: 'Farm' },
+      { id: 'orchard', name: 'Orchard' },
       { id: 'woodland', name: 'Woodland' },
       { id: 'desert', name: 'Desert' },
       { id: 'savanna', name: 'Savanna' },
@@ -213,6 +219,9 @@ export type ObjectDef = Base &
     smart?: 'median';
     // laid by dragging along a straight run (the 1-tile road straights and the bus bay middle)
     run?: true;
+    // laid a tile at a time by dragging, like painting a path, each tile turned the way the build faces
+    // (crops, #41)
+    painted?: true;
     // a median under this marking shows a paved refuge (crosswalks)
     refuge?: true;
     // a lane arrow (#40): it paints itself to fit what it lies on (see arrows.ts); `marks` is its look
@@ -438,6 +447,17 @@ const spanning = (
 const obj = (group: GroupId,id: string, name: string, w: number, h: number, parts: Part[]): ObjectDef =>
   ({ kind: 'object', group, id, name, w, h, parts });
 
+
+// ===== Fields (#41) =====
+// A crop is a 1 by 1 piece laid by dragging, like painting a path. Its rows run along x and turn with
+// the piece (R), so a field's rows go whichever way it was laid. Each tile is a bed of furrowed earth
+// with two raised rows a half tile apart, carrying the crop, so tiles side by side make one field.
+const FURROW = 0x4e3a28, RIDGE = 0x6a4e34;
+const ROWS = [0.25, 0.75] as const;
+const bed = (): Part[] => [box(0, 0, 1, 1, 0, 1, FURROW), ...ROWS.map((y) => box(0, y - 0.13, 1, 0.26, 1, 2, RIDGE))];
+const crop = (id: string, name: string, plants: (y: number, row: number) => Part[], base: Part[] = bed()): ObjectDef =>
+  ({ ...obj('fields', id, name, 1, 1, [...base, ...ROWS.flatMap((y, i) => plants(y, i))]), painted: true });
+const ON = 3; // the top of a ridge
 
 // ===== Garden pieces =====
 const STONE = 0xa8a29e;
@@ -1414,6 +1434,168 @@ const ITEMS: readonly CatalogItem[] = [
   ]),
 
   // Biome plants (#51): Woodland, a temperate forest
+  crop('plowed-field', 'Plowed field', () => []),
+  crop('sprouts', 'Sprouts', (y, row) => [0.12, 0.37, 0.62, 0.87].flatMap((x, i) => {
+    const h = 3 + ((i + row) % 3);
+    return [box(x - 0.03, y - 0.03, 0.06, 0.06, ON, h, 0x6f9e3a), box(x - 0.06, y - 0.015, 0.12, 0.03, ON + h, 1, 0x8fc04a)];
+  })),
+  crop('wheat', 'Wheat', (y, row) => [
+    box(0, y - 0.12, 1, 0.24, ON, 3, 0xa88428), // the dense foot of the row
+    // slim stalks of different heights, each with a lighter ear
+    ...[0, 1, 2, 3, 4, 5].flatMap((i) => {
+      const x = 0.06 + i * 0.167, h = 8 + ((i * 5 + row * 3) % 5), dy = ((i + row) % 3 - 1) * 0.05;
+      return [box(x, y + dy - 0.03, 0.06, 0.06, ON + 3, h, 0xc9a03a), box(x - 0.01, y + dy - 0.04, 0.08, 0.08, ON + 3 + h, 5, 0xe8c96a)];
+    }),
+  ]),
+  crop('corn', 'Corn', (y, row) => [0.25, 0.75].flatMap((x, i) => {
+    const h = 38 + ((i + row) % 2) * 5, s = (i + row) % 2 ? 1 : -1;
+    return [
+      box(x - 0.035, y - 0.035, 0.07, 0.07, ON, h, 0x5f8f2e), // the stalk
+      // long leaves out to each side, touching the stalk
+      box(x - 0.02, y + 0.035, 0.04, 0.2, ON + 12, 2, 0x6fa236), box(x - 0.02, y - 0.235, 0.04, 0.2, ON + 18, 2, 0x6fa236),
+      box(x - 0.02, y + 0.035, 0.04, 0.16, ON + 26, 2, 0x7cb03e), box(x - 0.02, y - 0.195, 0.04, 0.16, ON + 31, 2, 0x7cb03e),
+      box(x + s * 0.035 + (s < 0 ? -0.05 : 0), y - 0.025, 0.05, 0.05, ON + 20, 7, 0xe8c84a), // an ear on its side
+      box(x - 0.025, y - 0.025, 0.05, 0.05, ON + h, 6, 0xd9c27a), // the tassel
+    ];
+  })),
+  crop('vegetables', 'Vegetables', (y, row) => [0.25, 0.75].flatMap((x, i) => (i + row) % 2
+    ? [cyl(x - 0.16, y - 0.14, 0.32, 0.28, ON, 6, 0x4f8a3a), cyl(x - 0.1, y - 0.09, 0.2, 0.18, ON + 6, 3, 0x9cc96a)] // cabbage
+    : [cyl(x - 0.15, y - 0.13, 0.3, 0.26, ON, 4, 0x3f7a34), cone(x - 0.12, y - 0.1, 0.24, 0.2, ON + 4, 6, 0x6aa84a)])), // leafy greens
+  crop('pumpkins', 'Pumpkins', (y, row) => [
+    box(0, y - 0.07, 1, 0.14, ON, 2, 0x4f7d2e), // the vine
+    ...[0.1, 0.42, 0.7].map((x, i) => box(x, y - 0.13 + ((i + row) % 2) * 0.1, 0.16, 0.16, ON + 2, 2, 0x5f9438)),
+    cyl(0.32 + row * 0.3 - 0.15, y - 0.14, 0.3, 0.28, ON + 2, 8, 0xe07a24), box(0.32 + row * 0.3 - 0.015, y - 0.015, 0.03, 0.03, ON + 10, 3, 0x5a4a2a),
+  ]),
+  crop('rice-paddy', 'Rice paddy', (y, row) => [0.12, 0.37, 0.62, 0.87].flatMap((x, i) => {
+    const h = 7 + ((i + row) % 3);
+    return [box(x - 0.025, y - 0.04, 0.05, 0.08, 1, h, i % 2 ? 0x7fb84a : 0x6aa63e)];
+  }), [box(0, 0, 1, 1, 0, 1, 0x7aa6b2)]),
+
+  // Farm (#41): buildings and props for a farmyard
+  obj('farm', 'barn', 'Barn', 4, 3, [
+    box(0.05, 0.05, 3.9, 2.9, 0, 3, 0x8a8478), // a stone footing
+    box(0.12, 0.12, 3.76, 2.76, 3, 36, 0xa8322a), // red board walls
+    // white corner boards on the two faces the camera sees most
+    box(3.88, 0.12, 0.03, 0.12, 3, 36, 0xf1ede4), box(3.88, 2.76, 0.03, 0.12, 3, 36, 0xf1ede4),
+    box(0.12, 2.88, 0.12, 0.03, 3, 36, 0xf1ede4),
+    // big doors on the long side, framed in white with a cross brace, and a hayloft door above
+    box(1.35, 2.88, 1.3, 0.04, 3, 24, 0x7a2620),
+    box(1.3, 2.92, 1.4, 0.04, 27, 2, 0xf1ede4), box(1.3, 2.92, 0.05, 0.04, 3, 24, 0xf1ede4), box(2.65, 2.92, 0.05, 0.04, 3, 24, 0xf1ede4),
+    box(1.98, 2.92, 0.04, 0.04, 3, 24, 0xf1ede4), box(1.35, 2.92, 0.63, 0.04, 14, 2, 0xf1ede4), box(2.02, 2.92, 0.63, 0.04, 14, 2, 0xf1ede4),
+    box(1.75, 2.88, 0.5, 0.04, 30, 7, 0xf1ede4), box(1.8, 2.92, 0.4, 0.03, 31, 5, 0x5a1d18),
+    // a gambrel roof: steep at the eaves, flatter toward the ridge, overhanging a little
+    box(0, 0, 4, 3, 39, 7, 0x4a4442), box(0, 0.32, 4, 2.36, 46, 7, 0x524b48),
+    box(0, 0.78, 4, 1.44, 53, 4, 0x4a4442), box(0, 1.14, 4, 0.72, 57, 3, 0x5a5350),
+    // a little white cupola with a pointed cap on the ridge
+    box(1.84, 1.34, 0.32, 0.32, 60, 7, 0xf1ede4), pyr(1.78, 1.28, 0.44, 0.44, 67, 7, 0x4a4442),
+  ]),
+  obj('farm', 'silo', 'Silo', 2, 2, [
+    box(0.15, 0.15, 1.7, 1.7, 0, 3, 0x8a8478), // footing
+    // a tall steel drum in bands, under a domed cap, a ladder up the front
+    ...[0, 1, 2, 3, 4].map((i) => cyl(0.22, 0.22, 1.56, 1.56, 3 + i * 14, 14, i % 2 ? 0xb9bec4 : 0xc9ced3)),
+    ...dome(1, 1, 0.78, 73, 16, 0x9ea4aa, 0xd8dde1),
+    box(0.97, 1.78, 0.06, 0.05, 3, 70, 0x6b7076),
+  ]),
+  obj('farm', 'windmill', 'Windmill', 2, 2, [
+    // a tapering wooden tower on a stone base, a cap, and four latticed sails facing out
+    cyl(0.25, 0.25, 1.5, 1.5, 0, 10, 0x9a9184),
+    cyl(0.32, 0.32, 1.36, 1.36, 10, 18, 0x8a6a4a), cyl(0.42, 0.42, 1.16, 1.16, 28, 16, 0x9a7a56), cyl(0.52, 0.52, 0.96, 0.96, 44, 12, 0x8a6a4a),
+    cone(0.46, 0.46, 1.08, 1.08, 56, 14, 0x5a4636),
+    box(0.92, 1.48, 0.16, 0.12, 48, 8, 0x3f3226), // the hub
+    // sails in a plane in front of the hub: a cross of stocks, cloth beside each
+    box(0.96, 1.6, 0.08, 0.04, 14, 36, 0x6b5640), box(0.96, 1.6, 0.08, 0.04, 56, 40, 0x6b5640),
+    box(1.04, 1.6, 0.2, 0.03, 62, 32, 0xe8dfc8), box(0.76, 1.6, 0.2, 0.03, 16, 30, 0xe8dfc8),
+    box(0.06, 1.6, 0.9, 0.04, 50, 5, 0x6b5640), box(1.04, 1.6, 0.9, 0.04, 50, 5, 0x6b5640),
+    box(0.1, 1.6, 0.8, 0.03, 55, 9, 0xe8dfc8), box(1.1, 1.6, 0.8, 0.03, 40, 10, 0xe8dfc8),
+  ]),
+  obj('farm', 'greenhouse', 'Greenhouse', 3, 2, [
+    box(0.04, 0.04, 2.92, 1.92, 0, 5, 0x9a5a44), // a low brick wall
+    box(0.08, 0.08, 2.84, 1.84, 5, 20, 0xcfe4e2), // glass walls
+    // white glazing bars on the faces the camera sees, a door at the end
+    ...[0.6, 1.2, 1.8, 2.4].map((x) => box(x, 1.92, 0.04, 0.02, 5, 20, 0xf4f6f4)),
+    ...[0.5, 1.0, 1.5].map((y) => box(2.92, y, 0.02, 0.04, 5, 20, 0xf4f6f4)),
+    box(2.92, 0.78, 0.03, 0.44, 5, 18, 0x7fa39b),
+    box(0.04, 0.04, 2.92, 1.92, 25, 2, 0xf4f6f4), // eaves
+    // a pitched glass roof, its ridge along the length
+    box(0.08, 0.08, 2.84, 1.84, 27, 5, 0xd9ecea), box(0.08, 0.4, 2.84, 1.2, 32, 5, 0xe2f1ef), box(0.08, 0.72, 2.84, 0.56, 37, 4, 0xebf6f4),
+    box(0.04, 0.96, 2.92, 0.08, 41, 2, 0xf4f6f4), // the ridge
+    // green showing through the glass on top
+    box(0.3, 0.5, 2.4, 0.2, 32, 0.5, 0x8fbf7a),
+  ]),
+  obj('farm', 'chicken-coop', 'Chicken coop', 2, 1, [
+    // a little house on legs with a ramp down, and a fenced run beside it with hens
+    ...[[0.1, 0.15], [0.82, 0.15], [0.1, 0.77], [0.82, 0.77]].map(([x, y]) => box(x!, y!, 0.08, 0.08, 0, 8, 0x5a4030)),
+    box(0.06, 0.1, 0.9, 0.8, 8, 14, 0xb0563a), box(0.9, 0.38, 0.06, 0.24, 9, 8, 0x3a2a20),
+    box(0.02, 0.06, 0.98, 0.88, 22, 3, 0x5a4a40), box(0.02, 0.28, 0.98, 0.44, 25, 4, 0x6a5a50),
+    box(0.96, 0.4, 0.12, 0.2, 6, 2, 0x8a6a4a), box(1.08, 0.4, 0.12, 0.2, 3, 2, 0x8a6a4a), box(1.2, 0.4, 0.12, 0.2, 0, 2, 0x8a6a4a),
+    ...[[1.04, 0.04], [1.92, 0.04], [1.04, 0.92], [1.92, 0.92]].map(([x, y]) => box(x!, y!, 0.04, 0.04, 0, 12, 0xd8d2c4)),
+    box(1.04, 0.04, 0.92, 0.02, 11, 1, 0xd8d2c4), box(1.04, 0.94, 0.92, 0.02, 11, 1, 0xd8d2c4), box(1.94, 0.08, 0.02, 0.84, 11, 1, 0xd8d2c4),
+    ...[[1.5, 0.25, 0xf4f1ea], [1.7, 0.62, 0xa86a3a], [1.36, 0.7, 0xf4f1ea]].flatMap(([x, y, c]) => [
+      box(x!, y!, 0.14, 0.09, 0, 5, c!), box(x! + 0.11, y! + 0.02, 0.05, 0.05, 5, 3, c!), box(x! + 0.12, y! + 0.03, 0.03, 0.03, 8, 1, 0xd03a2a),
+    ]),
+  ]),
+  obj('farm', 'tractor', 'Tractor', 2, 1, [
+    // big rear wheels and small front ones (rounded with a cross of boxes), a red body and hood
+    ...[0.02, 0.84].flatMap((y) => [box(0.24, y, 0.56, 0.14, 4, 12, 0x2a2a2a), box(0.3, y, 0.44, 0.14, 0, 4, 0x2a2a2a), box(0.3, y, 0.44, 0.14, 16, 4, 0x2a2a2a), box(0.44, y + (y < 0.5 ? 0.14 : -0.02), 0.16, 0.02, 7, 6, 0xd9b84a)]),
+    ...[0.08, 0.8].flatMap((y) => [box(1.5, y, 0.3, 0.12, 2, 6, 0x2a2a2a), box(1.54, y, 0.22, 0.12, 0, 2, 0x2a2a2a), box(1.54, y, 0.22, 0.12, 8, 2, 0x2a2a2a)]),
+    box(0.3, 0.2, 1.6, 0.6, 5, 6, 0x3a3a3a), // chassis
+    box(0.96, 0.26, 0.92, 0.48, 11, 10, 0xc8322a), box(1.84, 0.3, 0.06, 0.4, 12, 7, 0x8a8a8a), // hood and grille
+    box(0.22, 0.16, 0.6, 0.68, 11, 3, 0xc8322a), // the rear fenders and floor
+    box(0.36, 0.36, 0.22, 0.28, 14, 3, 0x2a2a2a), box(0.3, 0.36, 0.06, 0.28, 14, 9, 0x2a2a2a), // seat
+    box(0.84, 0.47, 0.04, 0.06, 14, 9, 0x2a2a2a), box(0.76, 0.4, 0.08, 0.2, 23, 1, 0x2a2a2a), // steering
+    cyl(1.6, 0.3, 0.06, 0.06, 21, 10, 0x4a4a4a), // exhaust
+  ]),
+  obj('farm', 'water-trough', 'Water trough', 2, 1, [
+    box(0.12, 0.25, 1.76, 0.5, 0, 2, 0x8f979e), // floor
+    box(0.12, 0.25, 1.76, 0.05, 2, 7, 0xa7afb6), box(0.12, 0.7, 1.76, 0.05, 2, 7, 0xa7afb6),
+    box(0.12, 0.3, 0.05, 0.4, 2, 7, 0xa7afb6), box(1.83, 0.3, 0.05, 0.4, 2, 7, 0xa7afb6),
+    box(0.17, 0.3, 1.66, 0.4, 2, 5, 0x5f9fb8), // water
+  ]),
+  obj('farm', 'hay-bales', 'Hay bales', 1, 1, [
+    // three square bales, two side by side and one across them, with twine
+    box(0.1, 0.12, 0.38, 0.76, 0, 9, 0xd8b85a), box(0.52, 0.12, 0.38, 0.76, 0, 9, 0xccaa4e),
+    box(0.12, 0.3, 0.76, 0.38, 9, 9, 0xe0c46a),
+    box(0.1, 0.36, 0.38, 0.02, 9, 0.5, 0x8a6a3a), box(0.52, 0.6, 0.38, 0.02, 9, 0.5, 0x8a6a3a), box(0.36, 0.3, 0.02, 0.38, 18, 0.5, 0x8a6a3a),
+  ]),
+  obj('farm', 'scarecrow', 'Scarecrow', 1, 1, [
+    box(0.475, 0.475, 0.05, 0.05, 0, 20, 0x6a4e34), // the post
+    box(0.4, 0.42, 0.2, 0.16, 20, 14, 0x4a6a9a), // a patched shirt
+    box(0.2, 0.47, 0.2, 0.06, 30, 4, 0x4a6a9a), box(0.6, 0.47, 0.2, 0.06, 30, 4, 0x4a6a9a), // arms along the crossbar
+    box(0.14, 0.47, 0.06, 0.06, 29, 5, 0xe0c46a), box(0.8, 0.47, 0.06, 0.06, 29, 5, 0xe0c46a), // straw hands
+    box(0.43, 0.44, 0.14, 0.12, 34, 9, 0xd9c49a), // a sack head
+    box(0.36, 0.37, 0.28, 0.26, 43, 1, 0x7a5a2a), box(0.42, 0.43, 0.16, 0.14, 44, 5, 0x7a5a2a), // straw hat
+  ]),
+
+  // Orchard (#41): fruit trees and a vine trellis
+  ...([
+    ['apple-tree', 'Apple tree', 0x3f7a2e, 0x4f8f36, 0x64a644, 0xd23a2a],
+    ['orange-tree', 'Orange tree', 0x2f6a2e, 0x3b7d36, 0x4f9444, 0xf28c1e],
+  ] as const).map(([id, name, dark, mid, light, fruit]) => {
+    const parts = sideTree(0x6b4f3a, [dark, mid, light], 40, { z: 18, lean: [26, 32], r: 0.2, rt: 0.25 });
+    const tops = [[0.77, 26 + 0.2 * 90], [0.23, 32 + 0.2 * 90]] as const;
+    return obj('orchard', id, name, 1, 1, [
+      ...parts,
+      // fruit on top of each clump and on the sides of the crown facing out
+      ...tops.map(([x, z]) => box(x - 0.05, 0.45, 0.1, 0.1, z, 4, fruit)),
+      box(0.44, 0.44, 0.12, 0.12, 40 + 0.25 * 90, 4, fruit),
+      box(0.75, 0.47, 0.05, 0.06, 40 + 18, 4, fruit), box(0.47, 0.75, 0.06, 0.05, 40 + 10, 4, fruit),
+    ]);
+  }),
+  obj('orchard', 'vine-trellis', 'Vine trellis', 3, 1, [
+    // three posts with leafy vines trained between them in clumps, and bunches of grapes hanging below
+    ...[0.1, 1.46, 2.82].map((x) => box(x, 0.46, 0.08, 0.08, 0, 30, 0x6a5038)),
+    ...[[0.18, 1.46], [1.54, 2.82]].flatMap(([a, b]) => [
+      box(a!, 0.49, b! - a!, 0.02, 26, 1, 0x8a8a8a), // the top wire
+      ...[0, 1, 2, 3].flatMap((k) => {
+        const x = a! + 0.02 + k * 0.32, z = 12 + (k % 2) * 2;
+        return [
+          box(x, 0.36, 0.26, 0.28, z, 14 - (k % 2) * 2, k % 2 ? 0x5f9a3c : 0x4f8a34),
+          box(x + 0.03, 0.38, 0.2, 0.24, 26, 3, 0x6aa844),
+          box(x + 0.08, k % 2 ? 0.64 : 0.26, 0.1, 0.1, z - 8, 8, 0x5a2a5a), // a bunch of grapes
+        ];
+      }),
+    ]),
+  ]),
   obj('woodland', 'woodland-oak', 'Oak', 2, 2, [
     cyl(0.84, 0.84, 0.32, 0.32, 0, 30, 0x5a4632), // a thick, short trunk
     cyl(0.92, 0.92, 0.16, 0.16, 30, 36, 0x5a4632), // its leader, up to the top clump
@@ -2963,6 +3145,7 @@ const ITEMS: readonly CatalogItem[] = [
   // 'dirt' is the Dirt path tile, so the terrain keeps its own id
   { kind: 'terrain', group: 'terrain-grassland', id: 'soil-dirt', name: 'Soil', color: 0x7a5536 },
   { kind: 'terrain', group: 'terrain-grassland', id: 'mulch', name: 'Mulch', color: 0x5b3a24 },
+  { kind: 'terrain', group: 'terrain-grassland', id: 'tilled-soil', name: 'Tilled soil', color: 0x563e34, specks: [0x6a4e3c, 0x45322a] },
   { kind: 'terrain', group: 'terrain-grassland', id: 'terrain-gravel', name: 'Gravel', color: 0xb09c70 },
   { kind: 'terrain', group: 'terrain-woodland', id: 'forest-floor', name: 'Forest floor', color: 0x463822, specks: [0x8a5a2a, 0x6a7a34, 0xa06a32] },
   { kind: 'terrain', group: 'terrain-woodland', id: 'bluebells', name: 'Bluebells', color: 0x4a5a88, specks: [0x3f7a3a, 0x8a8ae0, 0x4f8a44] },
@@ -3169,6 +3352,7 @@ export const occupiedCells = (p: Placed): readonly Cell[] => {
 export const isFlat = (defId: string): boolean => getObjectDef(defId).marks !== undefined;
 export const isSmart = (defId: string): boolean => getObjectDef(defId).smart !== undefined;
 export const isRun = (defId: string): boolean => getObjectDef(defId).run === true;
+export const isPainted = (defId: string): boolean => getObjectDef(defId).painted === true;
 // The layer an object lives in: a ground layer for flat pieces, null for things that stand
 export const layerOf = (defId: string): GroundLayer | null => getObjectDef(defId).layer ?? null;
 

@@ -27,6 +27,7 @@ import {
   isPole,
   isFlat,
   isRun,
+  isPainted,
   isSmart,
   isWaterTile,
   layerOf,
@@ -1684,7 +1685,7 @@ const updateInView = (state: State, action: Action): State => {
       switch (item.kind) {
         case 'object': {
           // a smart piece (a median) is laid by dragging, like a canal
-          if (isSmart(item.id)) return { ...placeObjectAt(state, action.cell), drag: { mode: 'paint' } };
+          if (isSmart(item.id) || isPainted(item.id)) return { ...placeObjectAt(state, action.cell), drag: { mode: 'paint' } };
           // a road straight is laid by dragging along the road's direction
           if (isRun(item.id)) return { ...placeObjectAt(state, action.cell, true), hover: action.cell, drag: { mode: 'run', start: action.cell } };
           return placeObjectAt(state, action.cell);
