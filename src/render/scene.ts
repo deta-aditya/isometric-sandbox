@@ -1,5 +1,6 @@
 // Scene view: State -> Pixi drawing. Owns the Graphics layers, nothing else.
 import { Container, Graphics } from 'pixi.js';
+import { createStanding } from './standing';
 import { type Rotation, footprintOf, getItem, getTileDef, isFlat, isTerrain, getTerrainDef, occupiedCells } from '../catalog';
 import { brushCells, brushCircle } from '../brush';
 import { ROOF_T, STREAM_DEPTH, WALL_H } from '../config';
@@ -154,7 +155,7 @@ export const createScene = (world: Container) => {
   const floors = new Container();
   const flats = new Graphics(); // flat ground pieces: roads, parking and loading bays
   const overlay = new Graphics();
-  const solids = new Graphics();
+  const standing = createStanding((g, d) => drawDrawable(g, d)); // everything that stands, kept between frames
   // guides lie on the ground (walls and furniture stand in front of them); rulers sit outside the map, on top
   const guides = new Container();
   // terrain lies on the grass, under the grid lines and floors
@@ -176,7 +177,7 @@ export const createScene = (world: Container) => {
   const streamMask = new Graphics();
   gridLines.setMask({ mask: streamMask, inverse: true });
   gridLines.blendMode = 'multiply'; // the lines darken the ground they cross by a share (see GRID_SHADE)
-  world.addChild(ground, terrain.container, gridLines, streamMask, canalBox, canalMask, jointBox, jointMask, canalTop, floors, flats, guides, overlay, solids);
+  world.addChild(ground, terrain.container, gridLines, streamMask, canalBox, canalMask, jointBox, jointMask, canalTop, floors, flats, guides, overlay, standing.container);
   let canalDrawn: Readonly<{ tiles: State['tiles']; culverts: State['culverts']; win: ScreenWindow | null }> | null = null;
   const drawCanal = (state: State, win: ScreenWindow | null): void => {
     const c = canalDrawn;
@@ -458,9 +459,7 @@ export const createScene = (world: Container) => {
     flats.clear();
     flatPieces.forEach((d) => drawObject(flats, d));
     drawOverlay(state, ghostValid);
-    solids.clear();
-    sorted.forEach((d) => drawDrawable(solids, d));
-    ghostsOnTop.forEach((g) => drawObject(solids, g));
+    standing.sync(sorted, ghostsOnTop.map((g) => ({ ...g, kind: 'object' as const })));
     guideLines.render(state);
   };
 

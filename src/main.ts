@@ -9,6 +9,7 @@ import { createGameMenu } from './render/gameMenu';
 import { createHud } from './render/hud';
 import { createIcons, toDataUrl } from './render/icons';
 import { loadBlueprints, saveBlueprints } from './blueprintStore';
+import { createPerfMeter } from './render/perfMeter';
 import { createScene, drawPiecesPreview } from './render/scene';
 import type { ScreenWindow } from './render/drawables';
 import { type HistoryAction, canRedo, canUndo, initialHistory, step } from './history';
@@ -20,6 +21,8 @@ import type { World } from './history';
 
 const app = new Application();
 await app.init({ background: '#1e293b', resizeTo: window, antialias: true });
+// Opening the game with ?perf in the address shows how long each frame takes (#53)
+const perf = new URLSearchParams(location.search).has('perf') ? createPerfMeter(app) : null;
 document.body.prepend(app.canvas);
 
 const world = new Container();
@@ -99,11 +102,23 @@ const preview = (b: Blueprint): string => {
 
 const hud = createHud(dispatch, createIcons(app.renderer), preview);
 // Both draw the world as the camera sees it (see view.ts)
+// Several pointer events often arrive within one screen frame; the world is drawn once per frame, from
+// the latest state (#53)
+let pending: State | null = null;
 const view = (s: State): void => {
+  if (pending === null) requestAnimationFrame(drawPending);
+  pending = s;
+};
+const drawPending = (): void => {
+  const s = pending;
+  pending = null;
+  if (s === null) return;
+  const t0 = performance.now();
   const seen = toView(s);
   scene.render(seen, drawWindow());
   hud.render(seen, { canUndo: canUndo(history), canRedo: canRedo(history) });
   refreshMenu();
+  perf?.game(performance.now() - t0);
 };
 
 // ===== The game being played =====

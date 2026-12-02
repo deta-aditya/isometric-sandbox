@@ -9,7 +9,7 @@ Each entry has the date it was logged and the todo numbers it covers, so it can 
 ## Waiting to be logged
 
 Finished, not yet confirmed by Deta:
-- (none)
+- #53 The game is much faster on busy maps: moving the pointer, placing things and turning the camera no longer redraw everything (2026-12-02)
 
 ## Log
 
