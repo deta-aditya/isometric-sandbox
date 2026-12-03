@@ -10,6 +10,7 @@ Each entry has the date it was logged and the todo numbers it covers, so it can 
 
 Finished, not yet confirmed by Deta:
 - #53 The game is much faster on busy maps: moving the pointer, placing things and turning the camera no longer redraw everything (2026-12-02)
+- #53b Turning the camera is quick even with lots of terrain and streams, and painting streams and terrain is smoother (2026-12-03)
 
 ## Log
 

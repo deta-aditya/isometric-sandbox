@@ -119,6 +119,54 @@ const drawPending = (): void => {
   hud.render(seen, { canUndo: canUndo(history), canRedo: canRedo(history) });
   refreshMenu();
   perf?.game(performance.now() - t0);
+  aheadSoon();
+};
+
+// ===== Drawing the other camera sides ahead (#53b) =====
+// A side seen for the first time has to draw all its ground pictures, floors and standing things, which
+// on a busy map is one long frame. So while nothing happens, the three other sides are drawn ahead in
+// small steps (a few ms each, between frames), around the spot each would show after turning there.
+// Any new frame stops it and it starts again once things are quiet.
+const AHEAD_QUIET = 300; // ms without a drawn frame before drawing ahead
+const AHEAD_STEP = 6; // ms of work per step
+let aheadTimer: ReturnType<typeof setTimeout> | undefined;
+const aheadSoon = (): void => {
+  clearTimeout(aheadTimer);
+  aheadTimer = setTimeout(drawAheadStep, AHEAD_QUIET);
+};
+// the window a side would draw after turning to it: around where the middle of the screen would be
+const windowIn = (v: View): ScreenWindow => {
+  const s = history.state;
+  const middle = { x: app.screen.width / 2, y: app.screen.height / 2 };
+  const local = world.toLocal(middle);
+  const there = pointToView(pointFromView(toGridPoint(local.x, local.y), s.view, s.size), v, s.size);
+  const c = toScreen(there.x, there.y);
+  const [w, h] = [app.screen.width / world.scale.x, app.screen.height / world.scale.y];
+  return { left: c.sx - w, right: c.sx + w, top: c.sy - h, bottom: c.sy + h };
+};
+// the state as each other side sees it, without the pointer (made once per state)
+const quiet = new WeakMap<State, Map<View, State>>();
+const seenFrom = (s: State, v: View): State => {
+  let m = quiet.get(s);
+  if (!m) quiet.set(s, (m = new Map()));
+  let t = m.get(v);
+  // (with its `view` set to that side, as a state drawn on screen has: floors start over when it changes)
+  if (!t) m.set(v, (t = toView({ ...s, hover: null, point: null, view: v }, v)));
+  return t;
+};
+const drawAheadStep = (): void => {
+  const s = history.state;
+  if (s.drag || pending !== null) return;
+  // (tools/bench.py sets a longer step: the test browser draws each frame in software, about half a
+  // second, and steps only run between frames)
+  const until = performance.now() + ((window as unknown as { __aheadStep?: number }).__aheadStep ?? AHEAD_STEP);
+  for (const k of [1, 3, 2]) {
+    const v = ((s.view + k) % 4) as View;
+    if (!scene.drawAhead(seenFrom(s, v), v, windowIn(v), until)) {
+      aheadTimer = setTimeout(drawAheadStep, 0);
+      return;
+    }
+  }
 };
 
 // ===== The game being played =====

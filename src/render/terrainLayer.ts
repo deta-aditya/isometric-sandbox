@@ -132,8 +132,10 @@ export const createTerrainLayer = (lookOf: (defId: string) => TerrainLook | null
     c.drawn = g;
   };
 
-  // state is the turned state the scene draws; win the part of the world to draw (null: all of it)
-  const render = (state: State, win: ScreenWindow | null): void => {
+  // state is the turned state the scene draws; win the part of the world to draw (null: all of it).
+  // With `until` (a performance.now() time) it stops before the next picture once that time is past and
+  // says whether it finished, so the pictures of a side not on screen can be drawn ahead in small steps.
+  const render = (state: State, win: ScreenWindow | null, until?: number): boolean => {
     if (!from || from.terrain !== state.terrain || from.tiles !== state.tiles || from.culverts !== state.culverts || from.size !== state.size || from.ground !== state.ground) {
       // a new map or ground, or a turn of a non-square one: every picture starts over
       if (from && (from.size !== state.size || from.ground !== state.ground)) [...chunks.keys()].forEach(drop);
@@ -158,6 +160,7 @@ export const createTerrainLayer = (lookOf: (defId: string) => TerrainLook | null
         const seen = inWindow(win, { x: x0, y: y0, w: cw, h: ch }, 0);
         if (known) known.sprite.visible = seen;
         if (!seen) continue;
+        if (until !== undefined && (!known || known.drawn !== g) && performance.now() > until) return false;
         if (!known) {
           paint(key, cx, cy, g);
           continue;
@@ -171,6 +174,7 @@ export const createTerrainLayer = (lookOf: (defId: string) => TerrainLook | null
         }
         repaint(key, cx, cy, g, box);
       }
+    return true;
   };
 
   return { container, render };

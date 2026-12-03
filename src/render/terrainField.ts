@@ -15,7 +15,9 @@ export const TERRAIN_PX = 8; // pixels per tile in a chunk picture
 // pass runs at this size: the terrain blend and the stream's depth are worked out at TERRAIN_PX and read
 // smoothly between their pixels.
 export const STREAM_PX = 16;
-export const CHUNK = 32; // tiles per chunk side
+// tiles per chunk side: small enough that a stroke near a stream (which switches its chunk to finer
+// detail) or a brush step redraws and re-sends little (#53b)
+export const CHUNK = 16;
 const SIGMA = 0.8; // spread of the Gaussian, in tiles: how far a tile's color reaches
 export const REACH = 3; // tiles beyond which a tile's share is too small to count (about 3.75 sigma)
 // The weights are raised to the power 1.5 (w * sqrt(w)): higher is crisper, 1 is a plain average

@@ -1,9 +1,10 @@
-# Speed check (#53): loads a busy 64 by 64 map (six furnished houses with walls and floors, and a forest
-# of about 1,600 plants; about 1,760 objects in all) into a build served at <url> (default the vite
-# preview, http://localhost:4173/) opened with ?perf, then times what a player does: moving the pointer
-# with the select tool, moving it while holding an item to place, turning the camera, and moving it
-# zoomed all the way out. "game" is the game's own work per drawn frame, "pixi" is Pixi drawing it;
-# medians and worst cases in ms. Run it before and after a change that could slow drawing.
+# Speed check (#53, #53b): loads a busy 64 by 64 map (six furnished houses with walls and floors, a forest
+# of about 1,500 plants, Meadow and Forest floor terrain and a stream; about 1,700 objects in all) into a
+# build served at <url> (default the vite preview, http://localhost:4173/) opened with ?perf, then times
+# what a player does: moving the pointer with the select tool and while holding an item, dragging a
+# floor, a stream and the terrain brush, each of the four camera turns, and moving zoomed all the way
+# out. "game" is the game's own work per drawn frame, "pixi" is Pixi drawing it; medians and worst cases
+# in ms. Run it before and after a change that could slow drawing.
 # Usage: python3 tools/bench.py [url]
 import json, sys, random, time
 from playwright.sync_api import sync_playwright
@@ -23,17 +24,21 @@ for hx,hy in [(4,4),(16,4),(28,4),(4,16),(16,16),(28,16)]:
         for j in range(6): tiles.append((hx+i,hy+j,'wood-floor'))
     for k in range(10): o(random.choice(['office-chair','bookshelf','armchair','student-desk','stool','chair','filing-cabinet']),hx+1+random.randrange(6),hy+1+random.randrange(4))
     o('sofa',hx+1,hy+4,2,1); o('dining-table',hx+4,hy+2,2,1)
+# a stream through the south of the map, kept clear of trees
+stream=[(x,40) for x in range(0,46)]+[(45,y) for y in range(41,64)]
+occ.update(stream)
 # a forest on the rest
 trees='oak birch palm cherry-blossom maple chestnut-tree hazel holly pine tall-pine bramble woodland-fern tulips flowering-bush toadstools'.split()
 for y in range(N):
     for x in range(N):
         if (x,y) in occ or (x<40 and y<26): continue
         if random.random()<0.55: o(random.choice(trees),x,y)
+tiles+=[(x,y,'stream') for x,y in stream]
 tiles.sort(key=lambda t:(t[1],t[0])); pal=[];runs=[]
 for x,y,d in tiles:
     if d not in pal: pal.append(d)
     runs+=[x,y,1,pal.index(d)]
-g=dict(version=4,w=N,h=N,rotation=0,nextId=len(objs)+1,objects=objs,walls=walls,culverts=[],tiles=dict(palette=pal,runs=runs),ground='grass',terrain=dict(palette=[],runs=[]))
+g=dict(version=4,w=N,h=N,rotation=0,nextId=len(objs)+1,objects=objs,walls=walls,culverts=[],tiles=dict(palette=pal,runs=runs),ground='grass',terrain=dict(palette=['meadow','forest-floor'],runs=[v for y in range(28,64) for v in ([0,y,32,0] + [32,y,32,1])]))
 S={'iso-sandbox:save:1':json.dumps(g),'iso-sandbox:saves':json.dumps({"version":1,"saves":[{"id":1,"name":"Bench","w":N,"h":N,"savedAt":1795063487845}]}),'iso-sandbox:last':'1'}
 
 def stats(v):
@@ -45,6 +50,9 @@ with sync_playwright() as p:
     pg.goto(URL + '?perf'); pg.wait_for_timeout(400)
     pg.evaluate("s => { localStorage.clear(); for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v); }", S)
     pg.reload(); pg.wait_for_timeout(3000)
+    # drawing ahead runs between frames, which take about half a second here (software drawing), so it
+    # gets longer steps than on a real machine
+    pg.evaluate('() => { window.__aheadStep = 200; }')
     print(f'{len(objs)} objects, {len(walls)} walls')
     frame = "() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))"
     def run(label, act):
@@ -54,11 +62,29 @@ with sync_playwright() as p:
         print(f"{label:26s} {(time.time() - t) * 1000:7.0f} ms in all | game {stats(P['game'])} | pixi {stats(P['pixi'])}")
     def moves(n=30):
         for i in range(n): pg.mouse.move(500 + i * 9, 380 + (i % 5) * 7)
+    def pick(cat, tab, key='Digit1'):
+        pg.keyboard.press('Escape'); pg.keyboard.press('Escape')
+        pg.click(f'#bar >> button:has-text("{cat}")'); pg.wait_for_timeout(250)
+        if tab: pg.click(f'button:has-text("{tab}")'); pg.wait_for_timeout(250)
+        pg.keyboard.press(key); pg.wait_for_timeout(250)
+    def drag(x0, y0, x1, y1, n=20):
+        def act():
+            pg.mouse.move(x0, y0); pg.mouse.down()
+            for i in range(1, n + 1): pg.mouse.move(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n); pg.wait_for_timeout(30)
+            pg.mouse.up()
+        return act
     run('30 pointer moves, select', moves)
-    pg.click('#bar >> button:has-text("Scenery")'); pg.wait_for_timeout(300); pg.keyboard.press('Digit1'); pg.wait_for_timeout(200)
+    pick('Scenery', None)
     run('30 moves, holding an item', moves)
+    pick('Flooring', 'Floors'); run('drag a floor', drag(560, 300, 760, 400))
+    pick('Flooring', 'Water', 'Digit2'); run('drag a stream', drag(560, 430, 800, 330))
+    pick('Terrain', None, 'Digit2'); run('drag the terrain brush', drag(600, 330, 800, 430))
     pg.keyboard.press('Escape'); pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
-    run('camera turn', lambda: pg.keyboard.press('.'))
+    # a player pauses before turning: meanwhile the other sides are drawn ahead (#53b)
+    pg.wait_for_timeout(8000)
+    for k in range(4):
+        run(f'camera turn {k + 1}', lambda: pg.keyboard.press('.'))
+        pg.wait_for_timeout(4000)
     pg.mouse.move(700, 420)
     for _ in range(12): pg.mouse.wheel(0, 400); pg.wait_for_timeout(80)
     pg.wait_for_timeout(500)

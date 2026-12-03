@@ -3,7 +3,9 @@ import { strict as assert } from 'node:assert';
 import { CANAL_DEPTH, STREAM_SINK } from '../src/config.ts';
 import { sizeOf } from '../src/geometry.ts';
 import { buildDrawables } from '../src/render/drawables.ts';
-import { GROUND_KIND, STREAM_PX as TERRAIN_PX, chunkPixels, terrainGrid } from '../src/render/terrainField.ts';
+import { GROUND_KIND, STREAM_PX as TERRAIN_PX, regionPixels, terrainGrid, type TerrainGrid, type TerrainLook } from '../src/render/terrainField.ts';
+// the whole map's picture at stream detail (these test maps can be bigger than one chunk)
+const chunkPixels = (g: TerrainGrid, _cx: number, _cy: number, looks: readonly TerrainLook[], ground: TerrainLook) => regionPixels(g, 0, 0, g.w, g.h, TERRAIN_PX, looks, ground);
 import { type State, initialState } from '../src/world.ts';
 let n = 0; const ok = (m: string) => console.log(`ok ${++n} - ${m}`);
 

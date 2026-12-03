@@ -35,7 +35,7 @@ import {
   terrainFill,
   cellInBounds,
 } from '../world';
-import { pointFromView, pointToView, sizeInView } from '../view';
+import { type View, pointFromView, pointToView, sizeInView } from '../view';
 import { type WorldTile, drawFloorPieces, floorPieces, isPlain } from './floors';
 import { type Ground, LAWN } from './patterns';
 import { createTerrainLayer } from './terrainLayer';
@@ -147,6 +147,30 @@ export const drawPiecesPreview = (g: Graphics, base: State, p: Pieces): Containe
   return out;
 };
 
+// One of a thing per camera side, made when that side is first seen; only the current side's is shown
+// (`ahead` gives a side's thing without showing it, to draw it ahead of a turn)
+const perView = <T,>(make: () => T, show: (t: T, on: boolean) => void) => {
+  const made = new Map<View, T>();
+  let shown: View | null = null;
+  const ahead = (v: View): T => {
+    let t = made.get(v);
+    if (!t) {
+      made.set(v, (t = make()));
+      show(t, v === shown);
+    }
+    return t;
+  };
+  const current = (v: View): T => {
+    const t = ahead(v);
+    if (shown !== v) {
+      made.forEach((u, k) => show(u, k === v));
+      shown = v;
+    }
+    return t;
+  };
+  return Object.assign(current, { ahead });
+};
+
 export const createScene = (world: Container) => {
   const ground = new Graphics();
   const gridLines = new Graphics();
@@ -155,11 +179,23 @@ export const createScene = (world: Container) => {
   const floors = new Container();
   const flats = new Graphics(); // flat ground pieces: roads, parking and loading bays
   const overlay = new Graphics();
-  const standing = createStanding((g, d) => drawDrawable(g, d)); // everything that stands, kept between frames
+  // everything that stands, kept between frames, per camera side (#53, #53b)
+  const standingBox = new Container({ isRenderGroup: true });
+  const standings = perView(() => {
+    const s = createStanding((g, d) => drawDrawable(g, d));
+    standingBox.addChild(s.container);
+    return s;
+  }, (s, on) => { s.container.visible = on; });
   // guides lie on the ground (walls and furniture stand in front of them); rulers sit outside the map, on top
   const guides = new Container();
-  // terrain lies on the grass, under the grid lines and floors
-  const terrain = createTerrainLayer((id) => (isTerrain(id) ? getTerrainDef(id) : null));
+  // terrain lies on the grass, under the grid lines and floors. Each camera side keeps its own pictures,
+  // so turning back to a side already seen redraws only what changed since (#53b)
+  const terrainBox = new Container();
+  const terrains = perView(() => {
+    const t = createTerrainLayer((id) => (isTerrain(id) ? getTerrainDef(id) : null));
+    terrainBox.addChild(t.container);
+    return t;
+  }, (t, on) => { t.container.visible = on; });
   // the canal: what lies below ground is seen only through its opening (a mask), coping on top
   const canalSunk = new Graphics();
   const canalBox = new Container();
@@ -177,7 +213,7 @@ export const createScene = (world: Container) => {
   const streamMask = new Graphics();
   gridLines.setMask({ mask: streamMask, inverse: true });
   gridLines.blendMode = 'multiply'; // the lines darken the ground they cross by a share (see GRID_SHADE)
-  world.addChild(ground, terrain.container, gridLines, streamMask, canalBox, canalMask, jointBox, jointMask, canalTop, floors, flats, guides, overlay, standing.container);
+  world.addChild(ground, terrainBox, gridLines, streamMask, canalBox, canalMask, jointBox, jointMask, canalTop, floors, flats, guides, overlay, standingBox);
   let canalDrawn: Readonly<{ tiles: State['tiles']; culverts: State['culverts']; win: ScreenWindow | null }> | null = null;
   const drawCanal = (state: State, win: ScreenWindow | null): void => {
     const c = canalDrawn;
@@ -222,55 +258,65 @@ export const createScene = (world: Container) => {
 
   // Floors change far less often than the pointer moves: a change redraws only the chunks it can
   // reach (a tile's look depends on the tiles up to 2 away), and only chunks on screen are drawn
-  const CHUNK = 16;
-  const chunks = new Map<string, Graphics>();
-  const dirty = new Set<string>();
-  let floorsBase: Readonly<{ view: State['view']; size: State['size']; lines: number; culverts: State['culverts'] }> | null = null;
-  let floorsTiles: State['tiles'] | null = null;
-  let floorsAt: ReadonlyMap<string, string> = new Map();
-  let floorsWin: ScreenWindow | null | undefined;
-  const chunkKey = (x: number, y: number) => `${Math.floor(x / CHUNK)},${Math.floor(y / CHUNK)}`;
-  const drawFloors = (state: State, win: ScreenWindow | null): void => {
-    const lines = gridAlpha(state); // painted floors outline their tiles only while the grid shows
-    const b = floorsBase;
-    if (!b || b.view !== state.view || b.size !== state.size || b.lines !== lines || b.culverts !== state.culverts) {
-      // a new frame of reference: start over
-      chunks.forEach((g) => g.destroy());
-      chunks.clear();
-      dirty.clear();
-      floorsBase = { view: state.view, size: state.size, lines, culverts: state.culverts };
-      floorsTiles = null;
-    }
-    if (floorsTiles === state.tiles && floorsWin === win) return;
-    if (floorsTiles !== state.tiles) {
-      const next = floorIndex(state);
-      // every cell whose floor changed, and the chunks within 2 tiles of it
-      const changed = (x: number, y: number) => {
-        for (let dx = -2; dx <= 2; dx += 2) for (let dy = -2; dy <= 2; dy += 2) dirty.add(chunkKey(x + dx, y + dy));
-      };
-      next.forEach((id, key) => { if (floorsAt.get(key) !== id) changed(...(key.split(',').map(Number) as [number, number])); });
-      floorsAt.forEach((_, key) => { if (!next.has(key)) changed(...(key.split(',').map(Number) as [number, number])); });
-      floorsAt = next;
-      floorsTiles = state.tiles;
-    }
-    floorsWin = win;
-    // the tiles by chunk, so each chunk looks only at its own and its neighbors'
-    const byChunk = new Map<string, State['tiles'][number][]>();
-    state.tiles.forEach((t) => { const k = chunkKey(t.x, t.y); (byChunk.get(k) ?? byChunk.set(k, []).get(k)!).push(t); });
-    const { w, h } = state.size; // the drawn state is already turned to the view
-    for (let cx = 0; cx * CHUNK < w; cx++) for (let cy = 0; cy * CHUNK < h; cy++) {
-      const key = `${cx},${cy}`;
-      if (!inWindow(win, { x: cx * CHUNK, y: cy * CHUNK, w: CHUNK, h: CHUNK }, 0)) continue;
-      if (chunks.has(key) && !dirty.has(key)) continue;
-      const g = chunks.get(key) ?? floors.addChild(new Graphics());
-      chunks.set(key, g);
-      dirty.delete(key);
-      g.clear();
-      const [x0, y0] = [cx * CHUNK, cy * CHUNK];
-      const around = [-1, 0, 1].flatMap((dx) => [-1, 0, 1].flatMap((dy) => byChunk.get(`${cx + dx},${cy + dy}`) ?? []));
-      drawFloorsInto(g, state, lines, (x, y) => x >= x0 && x < x0 + CHUNK && y >= y0 && y < y0 + CHUNK, floorsAt, around);
-    }
-  };
+  const FLOOR_CHUNK = 16;
+  const chunkKey = (x: number, y: number) => `${Math.floor(x / FLOOR_CHUNK)},${Math.floor(y / FLOOR_CHUNK)}`;
+  // Each camera side keeps its own floor chunks (#53b), so a turn back to a side already seen redraws
+  // only the chunks whose floors changed meanwhile.
+  const floorsOf = perView(() => {
+    const box = floors.addChild(new Container());
+    const chunks = new Map<string, Graphics>();
+    const dirty = new Set<string>();
+    let floorsBase: Readonly<{ view: State['view']; size: State['size']; lines: number; culverts: State['culverts'] }> | null = null;
+    let floorsTiles: State['tiles'] | null = null;
+    let floorsAt: ReadonlyMap<string, string> = new Map();
+    let floorsWin: ScreenWindow | null | undefined;
+    // with `until`, stops once that time is past and says whether it finished (see the terrain layer)
+    const drawFloors = (state: State, win: ScreenWindow | null, until?: number): boolean => {
+      const lines = gridAlpha(state); // painted floors outline their tiles only while the grid shows
+      const b = floorsBase;
+      if (!b || b.view !== state.view || b.size !== state.size || b.lines !== lines || b.culverts !== state.culverts) {
+        // a new frame of reference: start over
+        chunks.forEach((g) => g.destroy());
+        chunks.clear();
+        dirty.clear();
+        floorsBase = { view: state.view, size: state.size, lines, culverts: state.culverts };
+        floorsTiles = null;
+      }
+      if (floorsTiles === state.tiles && floorsWin === win) return true;
+      if (floorsTiles !== state.tiles) {
+        const next = floorIndex(state);
+        // every cell whose floor changed, and the chunks within 2 tiles of it
+        const changed = (x: number, y: number) => {
+          for (let dx = -2; dx <= 2; dx += 2) for (let dy = -2; dy <= 2; dy += 2) dirty.add(chunkKey(x + dx, y + dy));
+        };
+        next.forEach((id, key) => { if (floorsAt.get(key) !== id) changed(...(key.split(',').map(Number) as [number, number])); });
+        floorsAt.forEach((_, key) => { if (!next.has(key)) changed(...(key.split(',').map(Number) as [number, number])); });
+        floorsAt = next;
+        floorsTiles = state.tiles;
+      }
+      floorsWin = undefined; // set once every chunk in the window is drawn
+      // the tiles by chunk, so each chunk looks only at its own and its neighbors'
+      const byChunk = new Map<string, State['tiles'][number][]>();
+      state.tiles.forEach((t) => { const k = chunkKey(t.x, t.y); (byChunk.get(k) ?? byChunk.set(k, []).get(k)!).push(t); });
+      const { w, h } = state.size; // the drawn state is already turned to the view
+      for (let cx = 0; cx * FLOOR_CHUNK < w; cx++) for (let cy = 0; cy * FLOOR_CHUNK < h; cy++) {
+        const key = `${cx},${cy}`;
+        if (!inWindow(win, { x: cx * FLOOR_CHUNK, y: cy * FLOOR_CHUNK, w: FLOOR_CHUNK, h: FLOOR_CHUNK }, 0)) continue;
+        if (chunks.has(key) && !dirty.has(key)) continue;
+        if (until !== undefined && performance.now() > until) return false;
+        const g = chunks.get(key) ?? box.addChild(new Graphics());
+        chunks.set(key, g);
+        dirty.delete(key);
+        g.clear();
+        const [x0, y0] = [cx * FLOOR_CHUNK, cy * FLOOR_CHUNK];
+        const around = [-1, 0, 1].flatMap((dx) => [-1, 0, 1].flatMap((dy) => byChunk.get(`${cx + dx},${cy + dy}`) ?? []));
+        drawFloorsInto(g, state, lines, (x, y) => x >= x0 && x < x0 + FLOOR_CHUNK && y >= y0 && y < y0 + FLOOR_CHUNK, floorsAt, around);
+      }
+      floorsWin = win;
+      return true;
+    };
+    return { box, drawFloors };
+  }, (f, on) => { f.box.visible = on; });
 
   // An object's footprint, or for a flat piece (a road curve) just the cells it stands on
   const drawObjectFootprint = (o: Rect & Readonly<{ defId: string; rotation: Rotation }>, color: number, fillAlpha?: number): void =>
@@ -450,18 +496,30 @@ export const createScene = (world: Container) => {
   // win: the part of the world to draw (null draws all of it)
   const render = (state: State, win: ScreenWindow | null = null): void => {
     drawGroundFor(state.size, state.ground);
-    terrain.render(state, win);
+    terrains(state.view).render(state, win);
     drawCanal(state, win);
     const { sorted, ghostsOnTop, ghostValid, flats: flatPieces } = buildDrawables(state, win);
     gridLines.alpha = gridAlpha(state);
     gridLines.visible = gridLines.alpha > 0;
-    drawFloors(state, win);
+    floorsOf(state.view).drawFloors(state, win);
     flats.clear();
     flatPieces.forEach((d) => drawObject(flats, d));
     drawOverlay(state, ghostValid);
-    standing.sync(sorted, ghostsOnTop.map((g) => ({ ...g, kind: 'object' as const })));
+    standings(state.view).sync(sorted, ghostsOnTop.map((g) => ({ ...g, kind: 'object' as const })));
     guideLines.render(state);
   };
 
-  return { render };
+  // Draws ahead what a camera side not on screen would show (its ground pictures, floors and what
+  // stands), so the first turn to it is quick too (#53b). state is turned to side v, win its window; it
+  // stops once `until` is past and says whether that side is done.
+  const drawAhead = (state: State, v: View, win: ScreenWindow, until: number): boolean => {
+    if (!terrains.ahead(v).render(state, win, until)) return false;
+    if (!floorsOf.ahead(v).drawFloors(state, win, until)) return false;
+    if (performance.now() > until) return false;
+    const { sorted } = buildDrawables(state, win);
+    standings.ahead(v).sync(sorted, []);
+    return true;
+  };
+
+  return { render, drawAhead };
 };
