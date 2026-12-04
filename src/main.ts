@@ -73,8 +73,9 @@ const dispatch = (action: HistoryAction): void => {
     drawn = null;
   }
   if (next.state.blueprints !== history.state.blueprints) saveBlueprints(next.state.blueprints);
+  const turned = next.state.view !== history.state.view;
   history = next;
-  view(history.state);
+  view(history.state, turned);
 };
 
 // Turning the view keeps the spot in the middle of the screen where it is, so the map turns in place
@@ -103,11 +104,13 @@ const preview = (b: Blueprint): string => {
 const hud = createHud(dispatch, createIcons(app.renderer), preview);
 // Both draw the world as the camera sees it (see view.ts)
 // Several pointer events often arrive within one screen frame; the world is drawn once per frame, from
-// the latest state (#53)
+// the latest state. But when the camera jumps at the same time (a turn, a new game or a load), the
+// world is drawn at once, so the new camera never shows the old picture for a frame.
 let pending: State | null = null;
-const view = (s: State): void => {
-  if (pending === null) requestAnimationFrame(drawPending);
+const view = (s: State, now = false): void => {
+  if (pending === null && !now) requestAnimationFrame(drawPending);
   pending = s;
+  if (now) drawPending();
 };
 const drawPending = (): void => {
   const s = pending;
@@ -252,7 +255,7 @@ const enter = (game: GameWorld, next: (committed: World) => Session): void => {
   resetCamera(history.state);
   restartAutosave();
   menu.closePanel();
-  view(history.state);
+  view(history.state, true);
 };
 
 // Asks to save first when there is something to lose; true when it is fine to go on
