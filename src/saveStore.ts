@@ -182,6 +182,17 @@ const write = (key: string, text: string): boolean => {
   }
 };
 
+// Whether this browser lets the game keep anything (private modes and blocked site data refuse)
+export const storageWorks = (): boolean => {
+  try {
+    localStorage.setItem('iso-sandbox:probe', '1');
+    localStorage.removeItem('iso-sandbox:probe');
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 const remove = (key: string): void => {
   try {
     localStorage.removeItem(key);

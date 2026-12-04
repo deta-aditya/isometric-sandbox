@@ -131,6 +131,8 @@ def game_sweep(b, width):
     pg2.close()
     return problems, states
 
+FRAME = "() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))"
+
 def check_width(width):
     problems, names, states = [], set(), 0
     with sync_playwright() as p:
@@ -141,9 +143,10 @@ def check_width(width):
             problems.extend(f"{m}  [{where}]" for m in pg.evaluate(CHECK))
         check("closed")
         for cat in pg.locator(".category:not(.tool-button)").all_inner_texts():
-            pg.keyboard.press("v"); pg.click(f".category:has-text('{cat}')")
+            # the HUD is drawn on the next screen frame (#53), so wait for it before reading the tray
+            pg.keyboard.press("v"); pg.click(f".category:has-text('{cat}')"); pg.evaluate(FRAME)
             for t in pg.locator(".tab").all_inner_texts():
-                pg.click(f".tab:has-text('{t}')")
+                pg.click(f".tab:has-text('{t}')"); pg.evaluate(FRAME)
                 # catalog names become chip titles; the blueprint tray's labels do not (a placed
                 # blueprint's own name, typed by the player, is cut with an ellipsis in the chip)
                 if 'Blueprints' not in cat: names.update(pg.locator(".item .name").all_inner_texts())

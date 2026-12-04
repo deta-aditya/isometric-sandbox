@@ -1,5 +1,5 @@
 // Composition root: wires state, views and input together.
-import { Application, Container } from 'pixi.js';
+import { Application, Container, RendererType } from 'pixi.js';
 import './style.css';
 import { type Camera, clampCamera, startCamera } from './camera';
 import { DEFAULT_GRID } from './config';
@@ -11,16 +11,34 @@ import { createIcons, toDataUrl } from './render/icons';
 import { loadBlueprints, saveBlueprints } from './blueprintStore';
 import { createPerfMeter } from './render/perfMeter';
 import { createScene, drawPiecesPreview } from './render/scene';
+import { createSplash } from './splash';
 import type { ScreenWindow } from './render/drawables';
 import { type HistoryAction, canRedo, canUndo, initialHistory, step } from './history';
-import { type SaveEntry, deleteGame, newGameId, readGame, readIndex, readLast, readSettings, renameGame, writeGame, writeLast, writeSettings } from './saveStore';
+import { type SaveEntry, deleteGame, newGameId, readGame, readIndex, readLast, readSettings, storageWorks, renameGame, writeGame, writeLast, writeSettings } from './saveStore';
 import { type AutosaveMinutes, type Session, cleanName, freeGameName, isDirty, newSession, piecesLeftOut } from './session';
 import { type View, pointFromView, pointToView, sizeInView, toView } from './view';
 import { type Blueprint, type GameWorld, type State, emptyWorld, initialState } from './world';
 import type { World } from './history';
 
+// The splash in index.html is already showing; from here it says what start-up is doing (#54). Anything
+// that goes wrong before the first frame is shown there instead of leaving a blank page.
+const splash = createSplash();
+let started = false;
+const startFailed = (e: unknown): void => {
+  if (started) return;
+  splash.fail("The game couldn't start", `${e instanceof Error ? e.message : String(e)}. Reloading may help; if not, try another browser.`);
+};
+addEventListener('error', (e) => startFailed(e.error ?? e.message));
+addEventListener('unhandledrejection', (e) => startFailed(e.reason));
+
+await splash.step('Starting the renderer');
 const app = new Application();
-await app.init({ background: '#1e293b', resizeTo: window, antialias: true });
+try {
+  await app.init({ background: '#1e293b', resizeTo: window, antialias: true });
+} catch (e) {
+  startFailed(e);
+  throw e;
+}
 // Opening the game with ?perf in the address shows how long each frame takes (#53)
 const perf = new URLSearchParams(location.search).has('perf') ? createPerfMeter(app) : null;
 document.body.prepend(app.canvas);
@@ -101,6 +119,7 @@ const preview = (b: Blueprint): string => {
   return url;
 };
 
+await splash.step('Drawing the item icons');
 const hud = createHud(dispatch, createIcons(app.renderer), preview);
 // Both draw the world as the camera sees it (see view.ts)
 // Several pointer events often arrive within one screen frame; the world is drawn once per frame, from
@@ -264,7 +283,9 @@ const leave = (): Promise<boolean> =>
 
 const newGame = async (name: string, w: number, h: number, ground: string): Promise<boolean> => {
   if (!(await leave())) return false;
+  await splash.busy(`Making ${name}`);
   enter(emptyWorld(sizeOf(w, h), ground), () => newSession(name, session.autosaveMinutes));
+  splash.done();
   return true;
 };
 
@@ -279,7 +300,9 @@ const load = async (id: number): Promise<boolean> => {
   if (!(await leave())) return false;
   if (loaded.dropped > 0) showNotice(piecesLeftOut(loaded.dropped));
   else notice = null;
+  await splash.busy(`Opening ${entry.name}`);
   enter(loaded.world, (committed) => ({ gameId: id, name: entry.name, saved: committed, savedAt: entry.savedAt, problem: null, autosaveMinutes: session.autosaveMinutes }));
+  splash.done();
   return true;
 };
 
@@ -331,4 +354,12 @@ const boot = (): void => {
   }
   enter(emptyWorld(sizeOf(DEFAULT_GRID, DEFAULT_GRID)), () => newSession(freeGameName(index.map((e) => e.name)), session.autosaveMinutes));
 };
+await splash.step('Opening your game');
 boot();
+started = true;
+splash.done();
+// Without WebGL, Pixi falls back to plain Canvas drawing: the game works, but slower and with a few masks
+// ignored. Without browser storage it starts with a fresh world that cannot be saved. Neither stops the
+// game, so each is a notice, not a failure.
+if (!storageWorks()) showNotice('Saves are off: this browser blocks storage');
+else if (app.renderer.type === RendererType.CANVAS) showNotice('No WebGL here, so the game may be slow');
