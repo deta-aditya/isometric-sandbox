@@ -2,6 +2,7 @@
 import type { Graphics } from 'pixi.js';
 import { type ArrowPaint, type Rotation, getObjectDef, marksOf, partsOf } from '../catalog';
 import { type Cell, toScreen } from '../geometry';
+import type { Grain } from './roadGrain';
 import { SHAPES } from './shapes';
 
 // `joins` says which sides a smart piece meets a neighbor of its own kind: [-y, +x, +y, -x]
@@ -9,10 +10,11 @@ export type Joins = readonly [boolean, boolean, boolean, boolean];
 // sink: pixels to lower the whole object by (something floating on sunken water)
 export type ObjectLook = Cell & Readonly<{ defId: string; rotation: Rotation; alpha: number; joins?: Joins; paved?: boolean; sink?: number; paint?: ArrowPaint; shift?: number }>;
 
-export const drawObject = (g: Graphics, item: ObjectLook): void => {
+// grain: how road surfaces get their grain (#55); without it they are plain
+export const drawObject = (g: Graphics, item: ObjectLook, grain?: Grain): void => {
   const def = getObjectDef(item.defId);
   if (def.smart === 'median') return drawMedian(g, item, item.joins ?? [false, false, false, false]);
-  if (def.marks) return drawMarks(g, item);
+  if (def.marks) return drawMarks(g, item, grain);
   const sink = item.sink ?? 0;
   partsOf(def, item.rotation).forEach((p) =>
     SHAPES[p.shape](g, { x: item.x + p.dx, y: item.y + p.dy, w: p.w, h: p.h }, p.z - sink, p.height, p.color, item.alpha),
@@ -57,11 +59,12 @@ const drawMedian = (g: Graphics, item: ObjectLook, [n, e, s, w]: Joins): void =>
 };
 
 // A flat ground piece: its marks as polygons on the ground, in the order listed
-const drawMarks = (g: Graphics, item: ObjectLook): void =>
+const drawMarks = (g: Graphics, item: ObjectLook, grain?: Grain): void =>
   marksOf(getObjectDef(item.defId), item.rotation, item.paint, item.shift).forEach((m) => {
     const pts = m.pts.flatMap(([x, y]) => {
       const p = toScreen(item.x + x, item.y + y);
       return [p.sx, p.sy];
     });
     g.poly(pts).fill({ color: m.color, alpha: (m.alpha ?? 1) * item.alpha });
+    grain?.(g, m.color, pts, (m.alpha ?? 1) * item.alpha);
   });

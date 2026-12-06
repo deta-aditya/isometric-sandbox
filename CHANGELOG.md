@@ -8,7 +8,8 @@ Each entry has the date it was logged and the todo numbers it covers, so it can 
 
 ## Waiting to be logged
 
-Finished, not yet confirmed by Deta: nothing right now.
+Finished, not yet confirmed by Deta:
+- #55 Roads have grain: fine specks on asphalt like the Asphalt path, grit and pebbles on dirt roads like the Dirt path; busy road maps are smoother too (2026-12-07)
 
 ## Log
 

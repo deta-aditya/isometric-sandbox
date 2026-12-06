@@ -1,7 +1,7 @@
 // Scene view: State -> Pixi drawing. Owns the Graphics layers, nothing else.
 import { Container, Graphics } from 'pixi.js';
 import { createStanding } from './standing';
-import { type Rotation, footprintOf, getItem, getTileDef, isFlat, isTerrain, getTerrainDef, occupiedCells } from '../catalog';
+import { type Rotation, footprintOf, getItem, getTileDef, isFlat, isTerrain, getTerrainDef, layerOf, occupiedCells } from '../catalog';
 import { brushCells, brushCircle } from '../brush';
 import { ROOF_T, STREAM_DEPTH, WALL_H } from '../config';
 import { type Size, sizeOf, toScreen } from '../geometry';
@@ -41,8 +41,9 @@ import { type Ground, LAWN } from './patterns';
 import { createTerrainLayer } from './terrainLayer';
 import { drawCanalOpening, drawCanalSunk, drawCanalTop, drawCulvertOpening, drawCulvertSunk, drawCulvertTops, drawJointOpening, drawJointSunk, drawJointTops, waterLayers } from './water';
 import { drawObject } from './draw';
+import { type Frame, grainIn } from './roadGrain';
 import { createGuides } from './guides';
-import { type Drawable, HOVER_COLOR, SELECTED_COLOR, type ScreenWindow, buildDrawables, culvertEnds, gridAlpha, inWindow, waterLookup, waterSides } from './drawables';
+import { type Drawable, HOVER_COLOR, SELECTED_COLOR, type ObjectDrawable, type ScreenWindow, buildDrawables, placedFlats, culvertEnds, gridAlpha, inWindow, waterLookup, waterSides } from './drawables';
 import { GRASS, poly, quad, drawBox, drawCulvertBank, drawEdgeStrip, drawFootprint, drawGridLines, drawGround, drawTile, drawVertex, drawWall, drawWash, drawWaterTile, shade } from './shapes';
 
 const VALID = 0x4ade80;
@@ -113,6 +114,19 @@ const drawFloorsInto = (
   };
   drawFloorPieces(g, floorPieces(textured, floorAt, keep, groundAt), toView, lines);
 };
+// The drawn (turned) state's frame: view points to the world and back, for world-tied grain (#55)
+const frameOf = (state: State): Frame => {
+  const world = sizeInView(state.size, state.view);
+  return { toWorld: (x, y) => pointFromView({ x, y }, state.view, world), toView: (x, y) => pointToView({ x, y }, state.view, world) };
+};
+// a flat piece's look, as a key: the road layer redraws a chunk when a key in it comes or goes
+const flatKey = (o: ObjectDrawable): string => JSON.stringify([o.defId, o.x, o.y, o.rotation, o.joins, o.paved, o.paint, o.shift]);
+const flatKeys = new WeakMap<readonly ObjectDrawable[], ReadonlySet<string>>();
+const keysOf = (list: readonly ObjectDrawable[]): ReadonlySet<string> => {
+  let k = flatKeys.get(list);
+  if (!k) flatKeys.set(list, (k = new Set(list.map(flatKey))));
+  return k;
+};
 const groundOf = (id: string): Ground => (isTerrain(id) ? getTerrainDef(id) : LAWN);
 // terrain by cell, made once per terrain list (chunks of one frame share it)
 const terrainIndexes = new WeakMap<State['terrain'], ReadonlyMap<string, string>>();
@@ -140,7 +154,8 @@ export const drawPiecesPreview = (g: Graphics, base: State, p: Pieces): Containe
   drawFloorsInto(floorsG, state, 1);
   const things = new Graphics();
   const { sorted, flats } = buildDrawables(state);
-  flats.forEach((d) => drawObject(things, d)); // roads and bays first, on the ground
+  const grain = grainIn(frameOf(state));
+  flats.forEach((d) => drawObject(things, d, grain)); // roads and bays first, on the ground
   sorted.forEach((d) => drawDrawable(things, d));
   const out = new Container();
   out.addChild(water, floorsG, things);
@@ -177,7 +192,8 @@ export const createScene = (world: Container) => {
   // floors are drawn in chunks of the map, so a change redraws only the chunks around it (patterns make
   // a floor many shapes)
   const floors = new Container();
-  const flats = new Graphics(); // flat ground pieces: roads, parking and loading bays
+  const roadBox = new Container({ isRenderGroup: true }); // placed roads, markings and medians, kept between frames (#55)
+  const flats = new Graphics(); // flat pieces drawn each frame: ghosts, and placed ones a ghost changes
   const overlay = new Graphics();
   // everything that stands, kept between frames, per camera side (#53, #53b)
   const standingBox = new Container({ isRenderGroup: true });
@@ -213,7 +229,7 @@ export const createScene = (world: Container) => {
   const streamMask = new Graphics();
   gridLines.setMask({ mask: streamMask, inverse: true });
   gridLines.blendMode = 'multiply'; // the lines darken the ground they cross by a share (see GRID_SHADE)
-  world.addChild(ground, terrainBox, gridLines, streamMask, canalBox, canalMask, jointBox, jointMask, canalTop, floors, flats, guides, overlay, standingBox);
+  world.addChild(ground, terrainBox, gridLines, streamMask, canalBox, canalMask, jointBox, jointMask, canalTop, floors, roadBox, flats, guides, overlay, standingBox);
   let canalDrawn: Readonly<{ tiles: State['tiles']; culverts: State['culverts']; win: ScreenWindow | null }> | null = null;
   const drawCanal = (state: State, win: ScreenWindow | null): void => {
     const c = canalDrawn;
@@ -255,6 +271,71 @@ export const createScene = (world: Container) => {
     drawGround(ground, size.w, size.h, color);
     drawGridLines(gridLines, size.w, size.h);
   };
+
+  // Roads, markings and medians are kept drawn between frames (#55), in chunks of the map per camera
+  // side like floors, so grain on the road surfaces costs nothing per frame. A piece is drawn whole in the
+  // chunk of its first cell, in one of three layers (roads, then markings, then medians), so markings
+  // always lie on the road under them whatever chunk it belongs to. A chunk is redrawn only when a piece
+  // in it comes, goes or changes its look (a median joining a new neighbor, an arrow fitting a new road).
+  const ROAD_CHUNK = 16;
+  const REACH = 9; // the largest flat piece is 9 tiles: a chunk this near the screen may reach onto it
+  const LAYERS = ['road', 'marking', 'median'] as const;
+  const roadsOf = perView(() => {
+    const box = roadBox.addChild(new Container());
+    const layers = Object.fromEntries(LAYERS.map((l) => [l, box.addChild(new Container())])) as Record<(typeof LAYERS)[number], Container>;
+    const chunks = new Map<string, Graphics>(); // by layer and chunk
+    const drawn = new Set<string>(); // chunks drawn
+    const dirty = new Set<string>();
+    let base: Readonly<{ view: State['view']; size: State['size'] }> | null = null;
+    let list: readonly ObjectDrawable[] | null = null;
+    let at = new Map<string, string>(); // each piece's look key to its chunk
+    let byChunk = new Map<string, ObjectDrawable[]>();
+    let win0: ScreenWindow | null | undefined;
+    const chunkOf = (o: ObjectDrawable) => `${Math.floor(o.x / ROAD_CHUNK)},${Math.floor(o.y / ROAD_CHUNK)}`;
+    const draw = (state: State, win: ScreenWindow | null, until?: number): boolean => {
+      if (!base || base.view !== state.view || base.size !== state.size) {
+        chunks.forEach((g) => g.destroy());
+        chunks.clear(); drawn.clear(); dirty.clear();
+        base = { view: state.view, size: state.size };
+        list = null; at = new Map(); byChunk = new Map();
+      }
+      const next = placedFlats(state);
+      if (next === list && win0 === win) return true;
+      if (next !== list) {
+        const nextAt = new Map(next.map((o) => [flatKey(o), chunkOf(o)] as const));
+        nextAt.forEach((c, k) => { if (!at.has(k)) dirty.add(c); });
+        at.forEach((c, k) => { if (!nextAt.has(k)) dirty.add(c); });
+        at = nextAt;
+        byChunk = new Map();
+        next.forEach((o) => { const c = chunkOf(o); (byChunk.get(c) ?? byChunk.set(c, []).get(c)!).push(o); });
+        list = next;
+      }
+      win0 = undefined; // set once every chunk in the window is drawn
+      const grain = grainIn(frameOf(state));
+      const { w, h } = state.size;
+      for (let cx = 0; cx * ROAD_CHUNK < w; cx++) for (let cy = 0; cy * ROAD_CHUNK < h; cy++) {
+        const key = `${cx},${cy}`;
+        if (!inWindow(win, { x: cx * ROAD_CHUNK, y: cy * ROAD_CHUNK, w: ROAD_CHUNK + REACH, h: ROAD_CHUNK + REACH }, 0)) continue;
+        if (drawn.has(key) && !dirty.has(key)) continue;
+        if (until !== undefined && performance.now() > until) return false;
+        const pieces = byChunk.get(key) ?? [];
+        LAYERS.forEach((layer) => {
+          const ck = `${layer}:${key}`;
+          let g = chunks.get(ck);
+          const mine = pieces.filter((o) => layerOf(o.defId) === layer);
+          if (!g && mine.length === 0) return;
+          if (!g) chunks.set(ck, (g = layers[layer].addChild(new Graphics())));
+          g.clear();
+          mine.forEach((o) => drawObject(g!, o, layer === 'road' || layer === 'marking' ? grain : undefined));
+        });
+        drawn.add(key);
+        dirty.delete(key);
+      }
+      win0 = win;
+      return true;
+    };
+    return { box, draw };
+  }, (r, on) => { r.box.visible = on; });
 
   // Floors change far less often than the pointer moves: a change redraws only the chunks it can
   // reach (a tile's look depends on the tiles up to 2 away), and only chunks on screen are drawn
@@ -502,8 +583,13 @@ export const createScene = (world: Container) => {
     gridLines.alpha = gridAlpha(state);
     gridLines.visible = gridLines.alpha > 0;
     floorsOf(state.view).drawFloors(state, win);
+    roadsOf(state.view).draw(state, win);
+    // the road layer keeps what is placed; drawn here each frame are ghosts, and placed pieces whose
+    // look a ghost changes (a median joining one being dragged), over their kept look
+    const kept = keysOf(placedFlats(state));
     flats.clear();
-    flatPieces.forEach((d) => drawObject(flats, d));
+    const grain = grainIn(frameOf(state));
+    flatPieces.filter((d) => d.alpha < 1 || !kept.has(flatKey(d))).forEach((d) => drawObject(flats, d, grain));
     drawOverlay(state, ghostValid);
     standings(state.view).sync(sorted, ghostsOnTop.map((g) => ({ ...g, kind: 'object' as const })));
     guideLines.render(state);
@@ -515,6 +601,7 @@ export const createScene = (world: Container) => {
   const drawAhead = (state: State, v: View, win: ScreenWindow, until: number): boolean => {
     if (!terrains.ahead(v).render(state, win, until)) return false;
     if (!floorsOf.ahead(v).drawFloors(state, win, until)) return false;
+    if (!roadsOf.ahead(v).draw(state, win, until)) return false;
     if (performance.now() > until) return false;
     const { sorted } = buildDrawables(state, win);
     standings.ahead(v).sync(sorted, []);

@@ -497,7 +497,7 @@ const floralClock = (): Part[] => {
 // narrow roads, 3 across. Every piece has white edge lines 0.22 in from its sides and a dashed white
 // center line, dashes half a tile on and half off, so pieces line up in any order. A straight is one
 // tile long and runs along x; a curve enters at x = 0 (the outer edge at y = 0) and turns toward +y.
-const ASPHALT = 0x44444c; // the Asphalt path's color, so roads and asphalt paths join without a seam
+export const ASPHALT = 0x44444c; // the Asphalt path's color, so roads and asphalt paths join without a seam
 const ROAD_LINE = 0xf1f5f9;
 const BAY_YELLOW = 0xfacc15;
 const LINE = 0.08; // line width, in tiles
@@ -719,8 +719,8 @@ const roadEnd = (width: number, r: number): Mark[] => {
 // from the paved helpers above. Dirt roads are packed ochre earth, picked to sit apart from the Dirt path
 // tile and the Dirt terrain, worn into two wheel tracks with a strip between them where nothing is drawn,
 // so the ground under the road shows there (grass on a lawn, snow on snow: #52).
-const DIRT = 0xb58139;
-const TRACK = 0xa06f30;
+export const DIRT = 0xb58139;
+export const TRACK = 0xa06f30;
 // the worn parts of a dirt road across it, from its y = 0 side: two wheel tracks; and the open middle
 const DIRT_BANDS: readonly (readonly [number, number, number])[] = [[0.34, 0.66, TRACK], [1.34, 1.66, TRACK]];
 const STRIP: readonly [number, number] = [0.88, 1.12];

@@ -1,6 +1,6 @@
 // Pure: turns State into a depth-sorted list of things to draw, with previews merged in.
 import { arrowLook } from '../arrows';
-import { type FenceLook, type GlassLook, floats, getItem, getOpeningDef, getPaint, getObjectDef, getTileDef, getWallStyle, isFlat, isPole, isSmart, isWaterTile, layerOf, occupiedCells } from '../catalog';
+import { type ArrowPaint, type FenceLook, type GlassLook, floats, getItem, getOpeningDef, getPaint, getObjectDef, getTileDef, getWallStyle, isFlat, isPole, isSmart, isWaterTile, layerOf, occupiedCells } from '../catalog';
 import { CANAL_DEPTH, CUT_WALL_H, STREAM_SINK, TILE_H, TILE_W, WALL_H } from '../config';
 import { depthSort } from '../depthSort';
 import { type Cell, type Edge, type Rect, cellKey, cellsOf, edgeKey, edgeRect } from '../geometry';
@@ -33,7 +33,7 @@ import {
   tileAt,
 } from '../world';
 
-export type ObjectDrawable = ObjectPlacement & Readonly<{ kind: 'object'; alpha: number; joins?: readonly [boolean, boolean, boolean, boolean]; paved?: boolean; sink?: number }>;
+export type ObjectDrawable = ObjectPlacement & Readonly<{ kind: 'object'; alpha: number; joins?: readonly [boolean, boolean, boolean, boolean]; paved?: boolean; sink?: number; paint?: ArrowPaint; shift?: number }>;
 export type WallDrawable = Rect & WallPiece & Readonly<{ kind: 'wall' }>; // zero-thickness rect for sorting
 export type RoofDrawable = Rect & Readonly<{ kind: 'roof' }>;
 export type CanopyDrawable = Rect & Readonly<{ kind: 'canopy'; color: number; alpha: number }>;
@@ -284,26 +284,47 @@ export const buildDrawables = (state: State, win: ScreenWindow | null = null) =>
     ? held.ghost.objects.map((o) => ({ ...o, kind: 'object', alpha: ghostAlpha, sink: sinkOf(o) }))
     : candidate ? [{ ...candidate, kind: 'object', alpha: ghostAlpha, sink: sinkOf(candidate) }] : [];
   const ghosts = allGhosts.filter((o) => !isFlat(o.defId));
-  // roads first, then the markings painted on them; a ghost goes on top of its own layer. A smart
-  // piece (a median) learns which sides meet one of its kind, ghosts included, so a drag joins up live.
-  const smartAt = new Set([...placed, ...allGhosts].filter((o) => isSmart(o.defId)).map((o) => `${o.defId}@${cellKey(o)}`));
-  // cells under a crosswalk, where a median shows a paved refuge (its outline stays as its neighbors make it)
-  const refuges = new Set([...placed, ...allGhosts].filter((o) => getObjectDef(o.defId).refuge).flatMap((o) => occupiedCells(o).map(cellKey)));
-  const withJoins = (o: ObjectDrawable): ObjectDrawable => {
-    if (!isSmart(o.defId)) return o;
-    const has = (dx: number, dy: number) => smartAt.has(`${o.defId}@${cellKey({ x: o.x + dx, y: o.y + dy })}`);
-    return { ...o, joins: [has(0, -1), has(1, 0), has(0, 1), has(-1, 0)], paved: refuges.has(cellKey(o)) };
-  };
-  // lane arrows paint themselves to fit the road under them (#40), placed or held
-  const roadPieces = [...placed, ...allGhosts].filter((o) => layerOf(o.defId) === 'road');
-  const withLook = (o: ObjectDrawable): ObjectDrawable => (getObjectDef(o.defId).arrow ? { ...o, ...arrowLook(o, roadPieces) } : o);
-  const flats = (['road', 'marking', 'median'] as const).flatMap((layer) =>
-    [...placed, ...allGhosts].filter((o) => layerOf(o.defId) === layer).map(withJoins).map(withLook));
+  // roads first, then the markings painted on them; a ghost goes on top of its own layer
+  const flats = flatLooks([...placed, ...allGhosts].filter((o) => isFlat(o.defId)));
 
   // Valid ghosts join the sort; invalid ones may overlap others, so they are drawn on top
   // canopies come after objects, so on a shared cell the canopy is drawn over what stands under it
   const sorted = depthSort<Drawable>([...walls, ...roofs, ...objects, ...(valid ? ghosts : []), ...canopies]);
   return { sorted, ghostsOnTop: valid ? [] : ghosts, ghostValid: valid, flats };
+};
+
+// Flat ground pieces with their looks, in draw order: roads, then the markings painted on them, then
+// medians. A smart piece (a median) learns which sides meet one of its kind, so a drag joins up live; a
+// median under a crosswalk shows a paved refuge; lane arrows paint themselves to fit the road under them
+// (#40). The looks depend only on the flat pieces given (ghosts included, when there are any).
+export const flatLooks = (pieces: readonly ObjectDrawable[]): ObjectDrawable[] => {
+  const smartAt = new Set(pieces.filter((o) => isSmart(o.defId)).map((o) => `${o.defId}@${cellKey(o)}`));
+  // cells under a crosswalk, where a median shows a paved refuge (its outline stays as its neighbors make it)
+  const refuges = new Set(pieces.filter((o) => getObjectDef(o.defId).refuge).flatMap((o) => occupiedCells(o).map(cellKey)));
+  const withJoins = (o: ObjectDrawable): ObjectDrawable => {
+    if (!isSmart(o.defId)) return o;
+    const has = (dx: number, dy: number) => smartAt.has(`${o.defId}@${cellKey({ x: o.x + dx, y: o.y + dy })}`);
+    return { ...o, joins: [has(0, -1), has(1, 0), has(0, 1), has(-1, 0)], paved: refuges.has(cellKey(o)) };
+  };
+  const roadPieces = pieces.filter((o) => layerOf(o.defId) === 'road');
+  const withLook = (o: ObjectDrawable): ObjectDrawable => (getObjectDef(o.defId).arrow ? { ...o, ...arrowLook(o, roadPieces) } : o);
+  return (['road', 'marking', 'median'] as const).flatMap((layer) => pieces.filter((o) => layerOf(o.defId) === layer).map(withJoins).map(withLook));
+};
+
+// Every placed flat piece on the map with its look, without ghosts: what the road layer keeps drawn
+// between frames (#55). Made once per objects list (and walls and roof view, since the roof hides what
+// lies in enclosed rooms).
+const placedFlatsMemo = new WeakMap<State['objects'], Readonly<{ walls: State['walls']; roof: boolean; out: readonly ObjectDrawable[] }>>();
+export const placedFlats = (state: State): readonly ObjectDrawable[] => {
+  const roof = isRoofView(state);
+  const m = placedFlatsMemo.get(state.objects);
+  if (m && m.walls === state.walls && m.roof === roof) return m.out;
+  const interior = roof ? interiorCells(state.walls, state.size) : null;
+  const out = flatLooks(state.objects
+    .filter((o) => isFlat(o.defId) && (!interior || !occupiedCells(o).some((c) => interior.has(cellKey(c)))))
+    .map((o) => ({ ...o, kind: 'object' as const, alpha: 1 })));
+  placedFlatsMemo.set(state.objects, { walls: state.walls, roof, out });
+  return out;
 };
 
 // ===== Water =====

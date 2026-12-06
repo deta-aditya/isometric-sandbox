@@ -8,6 +8,7 @@ import { cellsOf, sizeOf, toScreen } from '../geometry';
 import { type State, initialState } from '../world';
 import { waterLayers } from './water';
 import { drawObject } from './draw';
+import { IDENTITY, grainIn } from './roadGrain';
 import { drawFloorPieces, floorPieces, isPlain } from './floors';
 import { drawBox, drawTile, drawWall, shade } from './shapes';
 
@@ -191,7 +192,7 @@ const drawPreview = (g: Graphics, item: CatalogItem): Container | void => {
   switch (item.kind) {
     case 'object':
       patch(g, item.w, item.h, GRASS);
-      return drawObject(g, { defId: item.id, rotation: 0, x: 0, y: 0, alpha: 1 });
+      return drawObject(g, { defId: item.id, rotation: 0, x: 0, y: 0, alpha: 1 }, grainIn(IDENTITY));
     case 'culvert':
       return item.piece ? jointPatch(g, item.piece) : culvertPatch(g);
     case 'paint':
