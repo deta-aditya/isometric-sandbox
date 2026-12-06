@@ -526,10 +526,11 @@ export const buildPlan = (s: State, p: ObjectPlacement, run = false): BuildPlan 
   return canPlaceObject(rest, p) ? { ok: true, replaced } : no;
 };
 
-// Lane arrows are paint, and dirt roads have nothing painted on them (#31b): an arrow may not touch a
-// dirt road piece. Dirt road pieces are the Dirt roads tab, Dirt to paved included.
+// Lane arrows and crosswalks are paint, and dirt roads have nothing painted on them (#31b, #56): they
+// may not touch a dirt road piece. Dirt road pieces are the Dirt roads tab, Dirt to paved included.
+const paintOnly = (id: string): boolean => !!getObjectDef(id).arrow || id.startsWith('crosswalk');
 const onDirt = (s: State, p: ObjectPlacement): boolean => {
-  if (!getObjectDef(p.defId).arrow) return false;
+  if (!paintOnly(p.defId)) return false;
   const mine = new Set(occupiedCells(p).map(cellKey));
   return s.objects.some((o) => getObjectDef(o.defId).group === 'dirtroad' && occupiedCells(o).some((c) => mine.has(cellKey(c))));
 };

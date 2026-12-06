@@ -2893,6 +2893,12 @@ const ITEMS: readonly CatalogItem[] = [
     rectMark(0, 0.3, 1, NARROW - 0.3, ASPHALT),
     ...Array.from({ length: 5 }, (_, i) => rectMark(0.1, 0.45 + 0.45 * i, 0.9, 0.7 + 0.45 * i, ROAD_LINE)),
   ]), refuge: true },
+  // on a 2-wide narrow road (#56): three bars centered between the edge lines (a narrow road has no
+  // lane lines to clear, and no middle row, so no median refuge)
+  flat('marking', 'markings', 'crosswalk-small', 'Narrow crosswalk', 1, SMALL, [
+    rectMark(0, 0.3, 1, SMALL - 0.3, ASPHALT),
+    ...Array.from({ length: 3 }, (_, i) => rectMark(0.1, 0.425 + 0.45 * i, 0.9, 0.675 + 0.45 * i, ROAD_LINE)),
+  ]),
   // a median strip, one tile at a time: a curb around a planting bed that joins its neighbors like a
   // canal does, rounding off wherever it ends. Drag it along the middle of a wide road; plant trees on it
   { kind: 'object', group: 'markings', id: 'median', name: 'Median strip', w: 1, h: 1, parts: [], marks: [], layer: 'median', smart: 'median' },
@@ -2912,7 +2918,7 @@ const ITEMS: readonly CatalogItem[] = [
   // dock end and an arrow pointing in, for backing up to the dock
   // a bus stop box for a bus bay (#31c): a yellow outline 3 long inside the bay's lane, with BUS in
   // block letters reading along it, their tops toward the bay's y = 0 side (the road)
-  flat('marking', 'markings', 'bus-box', 'Bus stop box', 3, 2, busBox),
+  flat('marking', 'busbay', 'bus-box', 'Bus stop box', 3, 2, busBox),
   flat('marking', 'markings', 'loading-bay', 'Loading bay', 4, 8, [
     rectMark(0, 0, 0.1, 8, BAY_YELLOW),
     rectMark(3.9, 0, 4, 8, BAY_YELLOW),

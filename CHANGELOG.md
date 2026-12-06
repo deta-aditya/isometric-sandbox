@@ -8,7 +8,8 @@ Each entry has the date it was logged and the todo numbers it covers, so it can 
 
 ## Waiting to be logged
 
-Finished, not yet confirmed by Deta: nothing right now.
+Finished, not yet confirmed by Deta:
+- #56 A Narrow crosswalk for narrow roads, in Markings; the Bus stop box moved to the Bus bay tab, and crosswalks no longer go on dirt roads (2026-12-07)
 
 ## Log
 

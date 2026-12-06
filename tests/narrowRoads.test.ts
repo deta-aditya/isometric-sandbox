@@ -34,13 +34,14 @@ assert.deepEqual(itemsIn('small').map((i) => i.name),
   ['Narrow road', 'Narrow, 1 dashed', 'Narrow, 2 dashed', 'Narrow corner', 'Narrow bend', 'Narrow curve', 'Narrow T', 'Narrow cross', 'Narrow end',
     'Narrow T wide', 'Narrow T 1 side', 'Narrow T medium', 'Medium T narrow', 'Narrow crossing', 'Medium to narrow', 'Right to narrow', 'Left to narrow']);
 assert.deepEqual(itemsIn('dirtroad').map((i) => i.id), DIRT_ROADS);
-assert.deepEqual(itemsIn('busbay').map((i) => i.name), ['Bus bay opening', 'Bus bay middle', 'Bus bay closing']);
-assert.ok(itemsIn('markings').some((i) => i.id === 'bus-box'));
+// the Bus stop box moved from Markings to Bus bay in #56, to make room for the Narrow crosswalk
+assert.deepEqual(itemsIn('busbay').map((i) => i.name), ['Bus bay opening', 'Bus bay middle', 'Bus bay closing', 'Bus stop box']);
+assert.ok(!itemsIn('markings').some((i) => i.id === 'bus-box'));
 assert.equal(getObjectDef('crosswalk-narrow').name, 'Medium crosswalk');
 // no two items share a name
 const names = CATALOG.filter((i) => !i.id.includes(':')).map((i) => i.name); // spanning pieces share their item's name
 assert.equal(new Set(names).size, names.length);
-ok('Wide, Medium, Narrow and Dirt roads tabs (links with the narrower road), a Bus bay tab, the Bus stop box in Markings');
+ok('Wide, Medium, Narrow and Dirt roads tabs (links with the narrower road), a Bus bay tab holding the Bus stop box');
 
 // ===== Shapes =====
 for (const id of [...NARROW_ROADS, ...DIRT_ROADS, 'bus-box']) {
