@@ -8,13 +8,28 @@ Each entry has the date it was logged and the todo numbers it covers, so it can 
 
 ## Waiting to be logged
 
-Finished, not yet confirmed by Deta:
-- #53 The game is much faster on busy maps: moving the pointer, placing things and turning the camera no longer redraw everything (2026-12-02)
-- #53b Turning the camera is quick even with lots of terrain and streams, and painting streams and terrain is smoother (2026-12-03)
-- #54 A splash screen while the game starts, a short Loading box when opening a save or starting a new game, and a clear message instead of a blank page if the game cannot start (2026-12-04)
-- #48 An About popup (the i button next to ?, or at the top of the help panel on phones) with the version, storage used and credits, and a button to copy the build info for bug reports; the help panel now scrolls on phones (2026-12-06)
+Finished, not yet confirmed by Deta: nothing right now.
 
 ## Log
+
+### 2026-12-07: A faster game, a splash screen and an About popup
+
+**Speed** (#53, #53b)
+- The game is much faster on busy maps: moving the pointer, holding an item and placing things stay smooth, even with thousands of trees.
+- Turning the camera is quick, even with lots of terrain and streams, and the old view no longer flashes as it turns.
+- Painting streams and terrain is smoother.
+- Add ?perf to the game's address to see a small frame time readout.
+
+**Starting up** (#54)
+- A splash screen shows while the game starts, with a line that says what it is doing.
+- Opening a save or starting a new game shows a short Loading box instead of freezing.
+- If the game cannot start, you get a clear message and a Reload button instead of a blank page.
+- The browser tab is now called Isometric Sandbox.
+
+**About** (#48)
+- The new i button next to ? opens About: the version, how much storage your saves and blueprints use, and credits. On phones it is at the top of the help panel.
+- Copy build info puts the details on your clipboard, handy for a bug report.
+- The help panel scrolls on phones, so all of its lines can be read.
 
 ### 2026-11-30: Biomes, new plants, branching trees and ground that fits
 
