@@ -12,6 +12,7 @@ import { loadBlueprints, saveBlueprints } from './blueprintStore';
 import { createPerfMeter } from './render/perfMeter';
 import { createScene, drawPiecesPreview } from './render/scene';
 import { createSplash } from './splash';
+import { createAbout } from './render/about';
 import type { ScreenWindow } from './render/drawables';
 import { type HistoryAction, canRedo, canUndo, initialHistory, step } from './history';
 import { type SaveEntry, deleteGame, newGameId, readGame, readIndex, readLast, readSettings, storageWorks, renameGame, writeGame, writeLast, writeSettings } from './saveStore';
@@ -358,6 +359,10 @@ await splash.step('Opening your game');
 boot();
 started = true;
 splash.done();
+// About (#48), opened from the i button next to help (on phones, from the top of the help panel)
+const about = createAbout(() =>
+  app.renderer.type === RendererType.CANVAS ? 'Canvas (no WebGL, may be slow)' : app.renderer.type === RendererType.WEBGPU ? 'WebGPU' : 'WebGL');
+for (const b of document.querySelectorAll('.about-toggle, .help-about')) b.addEventListener('click', about.open);
 // Without WebGL, Pixi falls back to plain Canvas drawing: the game works, but slower and with a few masks
 // ignored. Without browser storage it starts with a fresh world that cannot be saved. Neither stops the
 // game, so each is a notice, not a failure.

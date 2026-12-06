@@ -7,7 +7,8 @@ import type { Blueprint, Pieces } from './world';
 const KEY = 'iso-sandbox:blueprints';
 // Version 2 added terrain. Version 1 blueprints still load: their gravel and sand tiles become terrain.
 // Version 3 gives each wall side a finish next to its paint (#11b); older walls have none.
-const VERSION = 3;
+export const BLUEPRINT_VERSION = 3;
+const VERSION = BLUEPRINT_VERSION;
 
 const pieces = (p: unknown, version: number): Pieces => {
   const x = (p ?? {}) as Record<string, unknown>;

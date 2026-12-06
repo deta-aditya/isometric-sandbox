@@ -19,7 +19,8 @@ const SETTINGS_KEY = 'iso-sandbox:settings';
 // on grass. Version 4 gives each wall side a finish next to its paint (#11b); older walls have none, and a
 // finish the first build of #11b kept in the paint is read back as finish plus color (pieceCodec). The
 // saves index has its own, unchanged, version.
-const VERSION = 4;
+export const SAVE_VERSION = 4;
+const VERSION = SAVE_VERSION;
 const INDEX_VERSION = 1;
 
 export type SaveEntry = Readonly<{ id: number; name: string; w: number; h: number; savedAt: number }>;

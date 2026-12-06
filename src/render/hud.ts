@@ -308,6 +308,11 @@ export const createHud = (dispatch: (a: HistoryAction) => void, icons: Icons, pr
   const floorGroup = el('div', 'floors');
   floorGroup.append(...[...floors].reverse().map((f) => f.el)); // highest floor first
   const helpButton = button('help-toggle', '?', () => help.toggleAttribute('hidden'));
+  helpButton.title = 'Controls';
+  // About (#48): main.ts opens the popup when this is pressed
+  const aboutButton = button('help-toggle about-toggle', 'i', () => {});
+  aboutButton.title = 'About';
+  aboutButton.setAttribute('aria-label', 'About');
   const undoButton = button('history-button', UNDO_SVG, () => dispatch({ type: 'undo' }));
   const redoButton = button('history-button', REDO_SVG, () => dispatch({ type: 'redo' }));
   undoButton.title = 'Undo (Ctrl+Z)';
@@ -345,7 +350,7 @@ export const createHud = (dispatch: (a: HistoryAction) => void, icons: Icons, pr
   turnGroup.append(turnLeft, turnRight);
 
   const right = el('div', 'bar-right');
-  right.append(historyGroup, wallViewGroup, viewAids, turnGroup, floorGroup, helpButton);
+  right.append(historyGroup, wallViewGroup, viewAids, turnGroup, floorGroup, helpButton, aboutButton);
 
   bar.append(tool, categoryRow, right);
 
