@@ -62,7 +62,7 @@ const hint = (item: CatalogItem, state: State): string => {
       return `${fp.w}x${fp.h}`;
     }
     case 'tile':
-      return 'drag to paint';
+      return item.field ? 'drag · R turns rows' : 'drag to paint'; // a field's rows turn with R (#41)
     case 'culvert':
       return item.piece ? 'drag where a canal meets a stream' : 'drag across the end of a channel';
     case 'wall':

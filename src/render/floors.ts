@@ -37,9 +37,16 @@ const piece = (t: WorldTile, outline: readonly Uv[], open: readonly Segment[], n
   });
   // edges facing bare ground on a floor that blends in have no outline (the ground's own grid line shows
   // there); others take the floor's darker outline
+  // a field draws no line between its own tiles, so its rows run on unbroken (#41)
+  const field = getTileDef(t.defId).field !== undefined;
+  const sameAcross = (a: Uv, b: Uv): boolean => {
+    const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+    const dx = mx >= 1 ? 1 : mx <= 0 ? -1 : 0, dy = my >= 1 ? 1 : my <= 0 ? -1 : 0;
+    return near(dx, dy) === t.defId;
+  };
   const edges = outline.flatMap((a, i) => {
     const b = outline[(i + 1) % outline.length]!;
-    return blends && isOpen(a, b) ? [] : [{ a, b, color: shade(t.color, 0.85) }];
+    return (blends && isOpen(a, b)) || (field && sameAcross(a, b)) ? [] : [{ a, b, color: shade(t.color, 0.85) }];
   });
   return { ...t, outline, fill, marks, edges };
 };

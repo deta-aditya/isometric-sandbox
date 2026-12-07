@@ -334,7 +334,136 @@ const rustySteel: Pattern = (wx, wy, color) => {
   return out;
 };
 
+
+// ===== Fields (#41) =====
+// A crop is drawn in rows: each look is written along a row (a) and across it (b), then laid with its
+// rows along world x or y. Things in a row sit at even spacing, so rows run on across tile joins with
+// no seam. Round a patch the field draws its own edge where the next tile is not the same field: a low
+// earth bank against anything else (raised banks round a rice paddy), a thin furrow against another
+// field (another crop, or the same crop with its rows the other way).
+const SOIL = 0x5e4330, SOIL_DARK = 0x46321f, SOIL_LIGHT = 0x765539;
+const BANK = 0x7a5c3e, FURROW = 0x3a2a1c;
+type RowLook = (wx: number, wy: number, r: (a0: number, b0: number, a1: number, b1: number, color: number, alpha?: number) => PatternMark, dot: (a: number, b: number, rad: number, color: number) => PatternMark) => PatternMark[];
+
+// n rows across a tile, their middles at b
+const rowsOf = (n: number): number[] => Array.from({ length: n }, (_, k) => (k + 0.5) / n);
+// a stable 0..1 number for the k-th thing in a row, keyed by where it is in the world, so a row looks
+// the same from every side
+const pick = (wx: number, wy: number, k: number, salt: number): number => hash(wx * 16 + k, wy * 16, salt);
+
+const furrows = (n: number): RowLook => (_wx, _wy, r) => [
+  r(0, 0, 1, 1, SOIL),
+  ...rowsOf(n).flatMap((b) => [r(0, b - 0.065, 1, b + 0.065, SOIL_LIGHT), r(0, b + 0.065, 1, b + 0.11, SOIL_DARK)]),
+];
+
+const LOOKS: Readonly<Record<string, RowLook>> = {
+  'field-plowed': furrows(4),
+  'field-sprouts': (wx, wy, r, dot) => [
+    ...furrows(4)(wx, wy, r, dot),
+    ...rowsOf(4).flatMap((b, j) => Array.from({ length: 5 }, (_, i) =>
+      dot((i + 0.5) / 5 + (pick(wx, wy, i + j * 5, 1) - 0.5) * 0.08, b - 0.01, 0.03 + pick(wx, wy, i + j * 5, 2) * 0.015, pick(wx, wy, i + j * 5, 3) < 0.5 ? 0x7fb04a : 0x5f9438))),
+  ],
+  'field-wheat': (wx, wy, r) => [
+    r(0, 0, 1, 1, 0xc9a43e),
+    ...rowsOf(5).flatMap((b, j) => [
+      r(0, b + 0.07, 1, b + 0.1, 0xa8862e),
+      ...Array.from({ length: 8 }, (_, i) => {
+        const a = (i + pick(wx, wy, i + j * 8, 4)) / 8;
+        return r(a, b - 0.06, a + 0.05, b - 0.01, pick(wx, wy, i + j * 8, 5) < 0.5 ? 0xe2c766 : 0xd6b552);
+      }),
+    ]),
+  ],
+  'field-corn': (wx, wy, r, dot) => [
+    r(0, 0, 1, 1, 0x4e3a28),
+    ...rowsOf(2).flatMap((b, j) => [
+      r(0, b - 0.17, 1, b + 0.17, 0x41702c),
+      r(0, b + 0.1, 1, b + 0.2, 0x2f5220), // the shaded side of the row
+      ...Array.from({ length: 4 }, (_, i) => dot((i + 0.5) / 4, b - 0.05 + (i % 2) * 0.08, 0.09, i % 2 ? 0x5a8a36 : 0x6a9a3c)),
+      ...Array.from({ length: 4 }, (_, i) => dot((i + 0.5) / 4 + (pick(wx, wy, i + j * 4, 6) - 0.5) * 0.1, b - 0.04, 0.025, 0xd9c27a)), // tassels
+    ]),
+  ],
+  'field-vegetables': (wx, wy, r, dot) => [
+    r(0, 0, 1, 1, 0x55422f),
+    ...rowsOf(3).flatMap((b, j) => [
+      r(0, b - 0.12, 1, b + 0.12, 0x634c35),
+      ...Array.from({ length: 4 }, (_, i): PatternMark[] => {
+        const t = pick(wx, wy, i + j * 4, 7);
+        const [outer, inner] = t < 0.4 ? [0x7fb860, 0xb5d98a] : t < 0.75 ? [0x4f8a3a, 0x6aa84a] : [0x6a4a78, 0x8f6a9a];
+        return [dot((i + 0.5) / 4, b, 0.1, outer), dot((i + 0.5) / 4 - 0.015, b - 0.02, 0.05, inner)];
+      }).flat(),
+    ]),
+  ],
+  'field-rice': (wx, wy, r, dot) => [
+    r(0, 0, 1, 1, 0x6f9fa6),
+    r(pick(wx, wy, 0, 8) * 0.5, 0.1 + pick(wx, wy, 1, 8) * 0.7, pick(wx, wy, 0, 8) * 0.5 + 0.35, 0.12 + pick(wx, wy, 1, 8) * 0.7, 0x9cc4c8, 0.6), // a glint
+    ...rowsOf(4).flatMap((b, j) => Array.from({ length: 6 }, (_, i) =>
+      dot((i + 0.5) / 6, b, 0.04 + pick(wx, wy, i + j * 6, 9) * 0.012, (i + j) % 2 ? 0x7fb84a : 0x6aa63e))),
+  ],
+  'field-sunflowers': (wx, wy, r, dot) => [
+    r(0, 0, 1, 1, 0x4e3a28),
+    ...rowsOf(2).flatMap((b) => [
+      r(0, b - 0.15, 1, b + 0.15, 0x4a6f2c),
+      ...Array.from({ length: 3 }, (_, i): PatternMark[] => [dot((i + 0.5) / 3, b, 0.12, 0xf2c230), dot((i + 0.5) / 3, b, 0.05, 0x5a3a1a)]).flat(),
+    ]),
+  ],
+  'field-lavender': (wx, wy, r, dot) => [
+    r(0, 0, 1, 1, 0x6e6a52),
+    ...rowsOf(3).flatMap((b) => [
+      ...Array.from({ length: 4 }, (_, i) => dot((i + 0.5) / 4, b, 0.13, 0x6f5c9a)),
+      ...Array.from({ length: 4 }, (_, i) => dot((i + 0.5) / 4 - 0.02, b - 0.03, 0.08, 0x9a86c4)),
+    ]),
+  ],
+  'field-tea': (_wx, _wy, r) => [
+    r(0, 0, 1, 1, 0x3e3022),
+    ...rowsOf(2).flatMap((b) => [r(0, b - 0.19, 1, b + 0.19, 0x2f5a2e), r(0, b - 0.15, 1, b + 0.03, 0x4a7d3a), r(0, b - 0.12, 1, b - 0.05, 0x5a8f44)]),
+  ],
+};
+
+const fieldPattern = (look: RowLook, rows: 'x' | 'y', paddy: boolean): Pattern => (wx, wy, _color, near) => {
+  // a row is laid along world x (u = a, v = b) or along world y (u = b, v = a)
+  const uv = (a: number, b: number): readonly [number, number] => (rows === 'x' ? [a, b] : [b, a]);
+  const r = (a0: number, b0: number, a1: number, b1: number, color: number, alpha = 1): PatternMark => {
+    const [u0, v0] = uv(a0, b0), [u1, v1] = uv(a1, b1);
+    return rect(Math.min(u0, u1), Math.min(v0, v1), Math.max(u0, u1), Math.max(v0, v1), color, alpha);
+  };
+  const dot = (a: number, b: number, rad: number, color: number) => blob(...uv(a, b), rad, 8, color);
+  const out = look(wx, wy, r, dot);
+  // the edge round the patch
+  const self = near(0, 0);
+  const w = paddy ? 0.13 : 0.08;
+  const edge = (dx: number, dy: number): PatternMark[] => {
+    const there = near(dx, dy);
+    if (there === self) return [];
+    const field = there !== undefined && there.startsWith('field-');
+    const d = field ? 0.03 : w;
+    const [u0, v0, u1, v1] = dx === 1 ? [1 - d, 0, 1, 1] : dx === -1 ? [0, 0, d, 1] : dy === 1 ? [0, 1 - d, 1, 1] : [0, 0, 1, d];
+    if (field) return [rect(u0, v0, u1, v1, FURROW)];
+    // a bank: earth with a lighter top along its inner side
+    const t = 0.03;
+    const [iu0, iv0, iu1, iv1] = dx === 1 ? [1 - d, 0, 1 - d + t, 1] : dx === -1 ? [d - t, 0, d, 1] : dy === 1 ? [0, 1 - d, 1, 1 - d + t] : [0, d - t, 1, d];
+    return [rect(u0, v0, u1, v1, BANK), rect(iu0, iv0, iu1, iv1, lighten(BANK, 0.18))];
+  };
+  out.push(...edge(1, 0), ...edge(-1, 0), ...edge(0, 1), ...edge(0, -1));
+  // an inside corner: both sides go on, but the tile across the corner does not
+  ([[1, 1], [1, -1], [-1, 1], [-1, -1]] as const).forEach(([dx, dy]) => {
+    if (near(dx, 0) !== self || near(0, dy) !== self || near(dx, dy) === self) return;
+    const d = near(dx, dy)?.startsWith('field-') ? 0.03 : w;
+    const u0 = dx === 1 ? 1 - d : 0, v0 = dy === 1 ? 1 - d : 0;
+    out.push(rect(u0, v0, u0 + d, v0 + d, d === 0.03 ? FURROW : BANK));
+  });
+  return out;
+};
+
+// both tiles of each crop
+const FIELD_PATTERNS: Readonly<Record<string, Pattern>> = Object.fromEntries(
+  Object.entries(LOOKS).flatMap(([id, look]) => [
+    [id, fieldPattern(look, 'x', id === 'field-rice')],
+    [`${id}-y`, fieldPattern(look, 'y', id === 'field-rice')],
+  ]),
+);
+
 export const PATTERNS: Readonly<Record<string, Pattern>> = {
+  ...FIELD_PATTERNS,
   // floors
   'wood-floor': planks(4, 0.025),
   'light-oak': planks(4, 0.022),

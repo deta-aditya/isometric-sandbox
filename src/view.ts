@@ -8,7 +8,7 @@
 // tall, the same turn objects use for their parts. A view is T applied 0 to 3 times, each from the
 // frame the last one left; going back is the rest of the way round. On a square map every frame is
 // the same; on a non-square one width and height trade places on odd views.
-import { type Rotation, getItem, turn as spin } from './catalog';
+import { type Rotation, fieldAcross, getItem, turn as spin } from './catalog';
 import { type Cell, type Edge, type Point, type Rect, type Size, swapped } from './geometry';
 import type { Blueprint, Drag, EraseTarget, Guide, ObjectEntity, Pieces, Selection, State, Tile, WallSegment, WallSide } from './world';
 
@@ -34,7 +34,8 @@ const quarter = (k: number, m: number) => {
     finish: sideSwaps(w) ? { before: w.finish.after, after: w.finish.before } : w.finish,
   });
   const object = (o: ObjectEntity): ObjectEntity => ({ ...rect(o), rotation: spin(o.rotation, 1) });
-  const tile = (t: Tile): Tile => ({ ...t, ...cell(t) });
+  // a field's rows turn with it, so its tile becomes the same crop with rows the other way (#41)
+  const tile = (t: Tile): Tile => ({ ...t, ...cell(t), defId: fieldAcross(t.defId) });
   return { point, vertex, cell, rect, edge, wall, object, tile };
 };
 

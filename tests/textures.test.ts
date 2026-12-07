@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert';
-import { CATALOG, getTileDef, itemsIn } from '../src/catalog.ts';
+import { CATALOG, getTileDef, isPiece, itemsIn } from '../src/catalog.ts';
 import { type FloorPiece, type WorldTile, floorPieces, isPlain } from '../src/render/floors.ts';
 import { clip } from '../src/render/diagonals.ts';
 import { BLENDS_INTO_GROUND, PATTERNS } from '../src/render/patterns.ts';
@@ -61,7 +61,7 @@ ok('Overgrown path follows Running track; Turf grass light (same id) and Turf gr
     const a = JSON.stringify(PATTERNS[id]!(5, 7, 0x888888, none));
     assert.equal(a, JSON.stringify(PATTERNS[id]!(5, 7, 0x888888, none)), id);
     // regular patterns (tile grids, plates) repeat on purpose; the rest vary from tile to tile
-    if (!['white-tile', 'diamond-plate', 'steel-grating', 'perforated-metal'].includes(id)) assert.ok(a !== JSON.stringify(PATTERNS[id]!(6, 7, 0x888888, none)), `${id} varies`);
+    if (!['white-tile', 'diamond-plate', 'steel-grating', 'perforated-metal'].includes(id) && !id.startsWith('field-')) assert.ok(a !== JSON.stringify(PATTERNS[id]!(6, 7, 0x888888, none)), `${id} varies`);
   }
   // drawn marks never leave their piece
   const ps = world(['ww.dd', 'bb.oo', 'cc.tt'], { w: 'wood-floor', d: 'dirt', b: 'red-brick', o: 'overgrown-path', c: 'cobblestone', t: 'terrazzo' });
@@ -234,7 +234,7 @@ ok('metal paths take diagonal edges');
 {
   assert.ok(itemsIn('paths').every((i) => !/path/i.test(i.name)), 'no path name says "path"');
   assert.deepEqual(['stone', 'dirt', 'overgrown-path', 'leafy-dirt', 'soil-dirt'].map((id) => CATALOG.find((i) => i.id === id)!.name), ['Stone', 'Dirt', 'Overgrown', 'Leafy dirt', 'Soil']);
-  const names = CATALOG.filter((i) => i.kind === 'tile' || i.kind === 'terrain').map((i) => i.name);
+  const names = CATALOG.filter((i) => (i.kind === 'tile' || i.kind === 'terrain') && !isPiece(i)).map((i) => i.name);
   assert.equal(new Set(names).size, names.length, 'no two grounds share a name');
 }
 ok('path names drop "path"; the Dirt terrain is Soil');

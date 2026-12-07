@@ -44,7 +44,7 @@ import { drawObject } from './draw';
 import { type Frame, grainIn } from './roadGrain';
 import { createGuides } from './guides';
 import { type Drawable, HOVER_COLOR, SELECTED_COLOR, type ObjectDrawable, type ScreenWindow, buildDrawables, placedFlats, culvertEnds, gridAlpha, inWindow, waterLookup, waterSides } from './drawables';
-import { GRASS, poly, quad, drawBox, drawCulvertBank, drawEdgeStrip, drawFootprint, drawGridLines, drawGround, drawTile, drawVertex, drawWall, drawWash, drawWaterTile, shade } from './shapes';
+import { GRASS, poly, pt, quad, drawBox, drawCulvertBank, drawEdgeStrip, drawFootprint, drawGridLines, drawGround, drawTile, drawVertex, drawWall, drawWash, drawWaterTile, shade } from './shapes';
 
 const VALID = 0x4ade80;
 const INVALID = 0xef4444;
@@ -525,9 +525,18 @@ export const createScene = (world: Container) => {
         // Shift: every tile the fill reaches, in the floor's color
         const fill = floorFill(state);
         if (fill) return fill.cells.forEach((c) => drawFootprint(overlay, { ...c, w: 1, h: 1 }, item.color, 0.7));
-        return canPaint(state, state.hover)
-          ? drawFootprint(overlay, cell, item.color, 0.7)
-          : drawFootprint(overlay, cell, INVALID);
+        if (!canPaint(state, state.hover)) return drawFootprint(overlay, cell, INVALID);
+        drawFootprint(overlay, cell, item.color, 0.7);
+        // a field shows which way its rows will run (R turns them, #41)
+        if (item.field) {
+          const { x, y } = state.hover;
+          const along = state.rotation % 2 === 0;
+          [0.3, 0.7].forEach((t) => {
+            const [a, b] = along ? [[x + 0.1, y + t], [x + 0.9, y + t]] : [[x + t, y + 0.1], [x + t, y + 0.9]];
+            overlay.poly([...pt([a![0]!, a![1]!, 0]), ...pt([b![0]!, b![1]!, 0])], false).stroke({ width: 2, color: 0xffffff, alpha: 0.85 });
+          });
+        }
+        return;
       }
       case 'terrain': {
         // Shift: every tile the fill reaches, in the terrain's color

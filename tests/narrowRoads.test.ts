@@ -1,6 +1,6 @@
 // Narrow roads (2 across, edge lines only), dirt roads, and the 3-wide roads renamed medium (#31)
 import { strict as assert } from 'node:assert';
-import { CATALOG, CATEGORIES, type Mark, getObjectDef, itemsIn, marksOf, occupiedCells } from '../src/catalog.ts';
+import { CATALOG, CATEGORIES, type Mark, getObjectDef, isPiece, itemsIn, marksOf, occupiedCells } from '../src/catalog.ts';
 import { arrowLook } from '../src/arrows.ts';
 import { canPlaceObject } from '../src/world.ts';
 import { type History, type HistoryAction, initialHistory, step } from '../src/history.ts';
@@ -22,7 +22,7 @@ const WHITE = 0xf1f5f9, ASPHALT = 0x44444c, TRACK = 0xa06f30, STRIP = undefined,
 // ===== Names and tabs (#31, regrouped in #31b) =====
 const flooring = CATEGORIES.find((c) => c.id === 'flooring')!;
 assert.deepEqual(flooring.groups.map((g) => g.name),
-  ['Floors', 'Paths', 'Wide roads', 'Medium roads', 'Narrow roads', 'Dirt roads', 'Bus bay', 'Markings', 'Courts', 'Track', 'Water']);
+  ['Floors', 'Paths', 'Wide roads', 'Medium roads', 'Narrow roads', 'Dirt roads', 'Bus bay', 'Markings', 'Courts', 'Track', 'Water', 'Fields']);
 // wide roads have no links; medium roads carry their links to wide, narrow roads theirs to medium and wide
 assert.deepEqual(itemsIn('roads').map((i) => i.name),
   ['Straight road', '1 side dashed', '2 sides dashed', 'Sharp curve', 'Gentle curve', 'T-junction', 'Crossroads', 'Road end']);
@@ -39,7 +39,7 @@ assert.deepEqual(itemsIn('busbay').map((i) => i.name), ['Bus bay opening', 'Bus 
 assert.ok(!itemsIn('markings').some((i) => i.id === 'bus-box'));
 assert.equal(getObjectDef('crosswalk-narrow').name, 'Medium crosswalk');
 // no two items share a name
-const names = CATALOG.filter((i) => !i.id.includes(':')).map((i) => i.name); // spanning pieces share their item's name
+const names = CATALOG.filter((i) => !i.id.includes(':') && !isPiece(i)).map((i) => i.name); // spanning pieces and a field's second direction share their item's name
 assert.equal(new Set(names).size, names.length);
 ok('Wide, Medium, Narrow and Dirt roads tabs (links with the narrower road), a Bus bay tab holding the Bus stop box');
 

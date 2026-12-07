@@ -32,6 +32,8 @@ import {
   layerOf,
   occupiedCells,
   itemsIn,
+  fieldFor,
+  fieldRows,
 } from './catalog';
 import { type BrushSize, DEFAULT_BRUSH, brushCells, stepBrush as stepBrushSize, strokeCells } from './brush';
 import {
@@ -1559,6 +1561,7 @@ export const sourceItem = (hit: EraseTarget): string => {
     case 'object':
       return hit.target.defId;
     case 'tile':
+      return trayItemOf(hit.target.defId); // a field with rows along y is picked as its crop (#41)
     case 'terrain':
       return hit.target.defId;
     case 'wall':
@@ -1577,7 +1580,11 @@ const pickBareGround = (s: State, cell: Cell): State =>
 // Starts building what a placed thing was built from, facing the same way if it is an object
 const pickFrom = (s: State, hit: EraseTarget): State => {
   const picked = select(s, sourceItem(hit));
-  return hit.kind === 'object' ? { ...picked, rotation: hit.target.rotation } : picked;
+  if (hit.kind === 'object') return { ...picked, rotation: hit.target.rotation };
+  // a field is picked with its rows the same way (#41)
+  const rows = hit.kind === 'tile' ? fieldRows(hit.target.defId) : undefined;
+  if (rows && (rows === 'y') !== (picked.rotation % 2 === 1)) return { ...picked, rotation: turn(picked.rotation, 1) };
+  return picked;
 };
 
 // Finishes whatever is in progress the safe way: drops any drag, puts back anything held
@@ -1661,7 +1668,7 @@ const updateInView = (state: State, action: Action): State => {
       // a painting drag fills every cell from the last one to this, so a quick drag leaves no gaps
       if (state.drag.mode === 'paint' && !sameSpot) {
         const lay = (acc: State, c: Cell): State =>
-          item.kind === 'tile' ? paint(acc, c, item.id) : item.kind === 'object' ? placeObjectAt(acc, c) : acc;
+          item.kind === 'tile' ? paint(acc, c, fieldFor(item.id, state.rotation)) : item.kind === 'object' ? placeObjectAt(acc, c) : acc;
         return cellsBetween(state.hover ?? action.cell, action.cell).reduce(lay, next);
       }
       return next;
@@ -1691,8 +1698,8 @@ const updateInView = (state: State, action: Action): State => {
           return placeObjectAt(state, action.cell);
         }
         case 'tile':
-          if (state.shiftHeld) return applyFloorFill(state, floorFill(state), item.id);
-          return { ...paint(state, action.cell, item.id), drag: { mode: 'paint' } };
+          if (state.shiftHeld) return applyFloorFill(state, floorFill(state), fieldFor(item.id, state.rotation));
+          return { ...paint(state, action.cell, fieldFor(item.id, state.rotation)), drag: { mode: 'paint' } };
         case 'terrain': {
           const at: State = { ...state, hover: action.cell, point: action.point };
           if (state.shiftHeld) return applyTerrainFill(at, terrainFill(at), item.id);
