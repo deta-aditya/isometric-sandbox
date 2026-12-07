@@ -1443,24 +1443,7 @@ const ITEMS: readonly CatalogItem[] = [
   ]),
 
   // Biome plants (#51): Woodland, a temperate forest
-  // Farm (#41): buildings and props for a farmyard
-  obj('farm', 'barn', 'Barn', 4, 3, [
-    box(0.05, 0.05, 3.9, 2.9, 0, 3, 0x8a8478), // a stone footing
-    box(0.12, 0.12, 3.76, 2.76, 3, 36, 0xa8322a), // red board walls
-    // white corner boards on the two faces the camera sees most
-    box(3.88, 0.12, 0.03, 0.12, 3, 36, 0xf1ede4), box(3.88, 2.76, 0.03, 0.12, 3, 36, 0xf1ede4),
-    box(0.12, 2.88, 0.12, 0.03, 3, 36, 0xf1ede4),
-    // big doors on the long side, framed in white with a cross brace, and a hayloft door above
-    box(1.35, 2.88, 1.3, 0.04, 3, 24, 0x7a2620),
-    box(1.3, 2.92, 1.4, 0.04, 27, 2, 0xf1ede4), box(1.3, 2.92, 0.05, 0.04, 3, 24, 0xf1ede4), box(2.65, 2.92, 0.05, 0.04, 3, 24, 0xf1ede4),
-    box(1.98, 2.92, 0.04, 0.04, 3, 24, 0xf1ede4), box(1.35, 2.92, 0.63, 0.04, 14, 2, 0xf1ede4), box(2.02, 2.92, 0.63, 0.04, 14, 2, 0xf1ede4),
-    box(1.75, 2.88, 0.5, 0.04, 30, 7, 0xf1ede4), box(1.8, 2.92, 0.4, 0.03, 31, 5, 0x5a1d18),
-    // a gambrel roof: steep at the eaves, flatter toward the ridge, overhanging a little
-    box(0, 0, 4, 3, 39, 7, 0x4a4442), box(0, 0.32, 4, 2.36, 46, 7, 0x524b48),
-    box(0, 0.78, 4, 1.44, 53, 4, 0x4a4442), box(0, 1.14, 4, 0.72, 57, 3, 0x5a5350),
-    // a little white cupola with a pointed cap on the ridge
-    box(1.84, 1.34, 0.32, 0.32, 60, 7, 0xf1ede4), pyr(1.78, 1.28, 0.44, 0.44, 67, 7, 0x4a4442),
-  ]),
+  // Farm (#41): props for a farmyard. Buildings (a barn, a greenhouse) are built with walls and doors
   obj('farm', 'silo', 'Silo', 2, 2, [
     box(0.15, 0.15, 1.7, 1.7, 0, 3, 0x8a8478), // footing
     // a tall steel drum in bands, under a domed cap, a ladder up the front
@@ -1479,20 +1462,6 @@ const ITEMS: readonly CatalogItem[] = [
     box(1.04, 1.6, 0.2, 0.03, 62, 32, 0xe8dfc8), box(0.76, 1.6, 0.2, 0.03, 16, 30, 0xe8dfc8),
     box(0.06, 1.6, 0.9, 0.04, 50, 5, 0x6b5640), box(1.04, 1.6, 0.9, 0.04, 50, 5, 0x6b5640),
     box(0.1, 1.6, 0.8, 0.03, 55, 9, 0xe8dfc8), box(1.1, 1.6, 0.8, 0.03, 40, 10, 0xe8dfc8),
-  ]),
-  obj('farm', 'greenhouse', 'Greenhouse', 3, 2, [
-    box(0.04, 0.04, 2.92, 1.92, 0, 5, 0x9a5a44), // a low brick wall
-    box(0.08, 0.08, 2.84, 1.84, 5, 20, 0xcfe4e2), // glass walls
-    // white glazing bars on the faces the camera sees, a door at the end
-    ...[0.6, 1.2, 1.8, 2.4].map((x) => box(x, 1.92, 0.04, 0.02, 5, 20, 0xf4f6f4)),
-    ...[0.5, 1.0, 1.5].map((y) => box(2.92, y, 0.02, 0.04, 5, 20, 0xf4f6f4)),
-    box(2.92, 0.78, 0.03, 0.44, 5, 18, 0x7fa39b),
-    box(0.04, 0.04, 2.92, 1.92, 25, 2, 0xf4f6f4), // eaves
-    // a pitched glass roof, its ridge along the length
-    box(0.08, 0.08, 2.84, 1.84, 27, 5, 0xd9ecea), box(0.08, 0.4, 2.84, 1.2, 32, 5, 0xe2f1ef), box(0.08, 0.72, 2.84, 0.56, 37, 4, 0xebf6f4),
-    box(0.04, 0.96, 2.92, 0.08, 41, 2, 0xf4f6f4), // the ridge
-    // green showing through the glass on top
-    box(0.3, 0.5, 2.4, 0.2, 32, 0.5, 0x8fbf7a),
   ]),
   obj('farm', 'chicken-coop', 'Chicken coop', 2, 1, [
     // a little house on legs with a ramp down, and a fenced run beside it with hens
