@@ -8,12 +8,11 @@ Each entry has the date it was logged and the todo numbers it covers, so it can 
 
 ## Waiting to be logged
 
-Finished, not yet confirmed by Deta:
-- #55 Roads have grain: fine specks on asphalt like the Asphalt path, grit and pebbles on dirt roads like the Dirt path; busy road maps are smoother too (2026-12-07)
+Finished, not yet confirmed by Deta: nothing right now.
 
 ## Log
 
-### 2026-12-07: A faster game, a splash screen, an About popup and a narrow crosswalk
+### 2026-12-07: A faster game, a splash screen, an About popup and road updates
 
 **Speed** (#53, #53b)
 - The game is much faster on busy maps: moving the pointer, holding an item and placing things stay smooth, even with thousands of trees.
@@ -32,7 +31,9 @@ Finished, not yet confirmed by Deta:
 - Copy build info puts the details on your clipboard, handy for a bug report.
 - The help panel scrolls on phones, so all of its lines can be read.
 
-**Roads** (#56)
+**Roads** (#55, #56)
+- Roads have grain: fine specks on asphalt, matching the Asphalt path, and grit and pebbles on dirt roads, matching the Dirt path. Lines and markings stay clean on top.
+- Maps with lots of roads are smoother to build on.
 - A Narrow crosswalk for narrow roads, in the Markings tab.
 - The Bus stop box now sits in the Bus bay tab, next to the bay pieces it goes in.
 - Crosswalks, like lane arrows, stay off dirt roads.
