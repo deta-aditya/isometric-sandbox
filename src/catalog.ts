@@ -988,6 +988,30 @@ const COURTS: readonly ObjectDef[] = [
 
 
 
+// Farm animals with color variants (#41), each facing +x.
+const hen = (id: string, name: string, body: number, tail: number): ObjectDef =>
+  obj('animals', id, name, 1, 1, [
+    box(0.44, 0.42, 0.04, 0.04, 0, 3, 0xe0a030), box(0.44, 0.54, 0.04, 0.04, 0, 3, 0xe0a030), // legs
+    box(0.32, 0.38, 0.3, 0.24, 3, 8, body),
+    box(0.26, 0.42, 0.06, 0.16, 8, 7, tail),
+    box(0.62, 0.43, 0.1, 0.14, 9, 7, body), // head
+    box(0.72, 0.47, 0.05, 0.06, 12, 1.5, 0xe0a030), // beak
+    box(0.72, 0.47, 0.03, 0.06, 9, 2.5, 0xd03a2a), // wattle
+    box(0.63, 0.47, 0.08, 0.06, 16, 2.5, 0xd03a2a), // comb
+  ]);
+type CowLook = Readonly<{ head: number; muzzle: number; ears: number; legs: number; tail: number }>;
+const cow = (id: string, name: string, body: readonly Part[], c: CowLook): ObjectDef =>
+  obj('animals', id, name, 1, 1, [
+    ...[[0.2, 0.33], [0.2, 0.6], [0.63, 0.33], [0.63, 0.6]].map(([x, y]) => box(x!, y!, 0.07, 0.07, 0, 9, c.legs)),
+    ...body, // fills x 0.18 to 0.72, y 0.32 to 0.68, z 9 to 20
+    box(0.3, 0.42, 0.14, 0.16, 6, 3, 0xf0a8b4), // udder
+    box(0.15, 0.48, 0.03, 0.04, 11, 9, c.tail),
+    box(0.72, 0.37, 0.16, 0.26, 14, 9, c.head),
+    box(0.88, 0.41, 0.06, 0.18, 14, 4, c.muzzle),
+    box(0.73, 0.31, 0.05, 0.06, 20, 2, c.ears), box(0.73, 0.63, 0.05, 0.06, 20, 2, c.ears),
+    box(0.76, 0.39, 0.04, 0.04, 23, 2, 0xe8dcc0), box(0.76, 0.57, 0.04, 0.04, 23, 2, 0xe8dcc0), // horns
+  ]);
+
 // A cow's spotted body (#41): blocks of uneven size, B black and W white, bottom layer then top.
 const cowBody = (): Part[] => {
   const xs = [0.18, 0.27, 0.4, 0.5, 0.62, 0.72], ys = [0.32, 0.43, 0.55, 0.68], zs = [9, 15, 20];
@@ -1536,22 +1560,16 @@ const ITEMS: readonly CatalogItem[] = [
 
   // Animals (#41): farm animals to place one by one, each facing +x. A body is cut into pieces where
   // its colors change (a cow's patches), so no two parts overlap and every facing sorts cleanly.
-  obj('animals', 'chicken', 'Chicken', 1, 1, [
-    box(0.44, 0.42, 0.04, 0.04, 0, 3, 0xe0a030), box(0.44, 0.54, 0.04, 0.04, 0, 3, 0xe0a030), // legs
-    box(0.32, 0.38, 0.3, 0.24, 3, 8, 0xa8643a), // body
-    box(0.26, 0.42, 0.06, 0.16, 8, 7, 0x6a3a22), // tail
-    box(0.62, 0.43, 0.1, 0.14, 9, 7, 0xa8643a), // head
-    box(0.72, 0.47, 0.05, 0.06, 12, 1.5, 0xe0a030), // beak
-    box(0.72, 0.47, 0.03, 0.06, 9, 2.5, 0xd03a2a), // wattle
-    box(0.63, 0.47, 0.08, 0.06, 16, 2.5, 0xd03a2a), // comb
-  ]),
+  hen('chicken', 'Chicken', 0xa8643a, 0x6a3a22),
+  hen('white-chicken', 'White chicken', 0xf4f1ea, 0xe2ddd0),
+  hen('black-chicken', 'Black chicken', 0x2a2a30, 0x18181c),
   obj('animals', 'farm-duck', 'Farm duck', 1, 1, [
-    box(0.46, 0.42, 0.04, 0.04, 0, 2, 0xf08a24), box(0.46, 0.54, 0.04, 0.04, 0, 2, 0xf08a24), // legs
-    box(0.3, 0.38, 0.34, 0.24, 2, 7, 0xf8f6f0), // body
-    box(0.24, 0.44, 0.06, 0.12, 6, 4, 0xece8de), // tail
-    box(0.64, 0.45, 0.06, 0.1, 6, 8, 0xf8f6f0), // neck
-    box(0.62, 0.43, 0.12, 0.14, 14, 6, 0xf8f6f0), // head
-    box(0.74, 0.46, 0.07, 0.08, 15, 2, 0xf08a24), // bill
+    // the Waterside duck's size, standing on its legs instead of floating
+    box(0.46, 0.43, 0.04, 0.04, 0, 2, 0xf08a24), box(0.46, 0.53, 0.04, 0.04, 0, 2, 0xf08a24), // legs
+    box(0.36, 0.4, 0.3, 0.2, 2, 6, 0xf8f6f0), // body
+    box(0.3, 0.44, 0.06, 0.12, 5, 3, 0xece8de), // tail
+    box(0.58, 0.44, 0.12, 0.12, 8, 6, 0xf8f6f0), // head
+    box(0.7, 0.47, 0.08, 0.06, 10, 2, 0xf08a24), // bill
   ]),
   obj('animals', 'pig', 'Pig', 1, 1, [
     ...[[0.24, 0.32], [0.24, 0.6], [0.64, 0.32], [0.64, 0.6]].map(([x, y]) => box(x!, y!, 0.08, 0.08, 0, 4, 0xd88a96)),
@@ -1578,18 +1596,9 @@ const ITEMS: readonly CatalogItem[] = [
     box(0.82, 0.42, 0.04, 0.04, 27, 4, 0x8a8478), box(0.82, 0.54, 0.04, 0.04, 27, 4, 0x8a8478), // horns
     box(0.83, 0.34, 0.05, 0.06, 24, 2, 0x7a5638), box(0.83, 0.6, 0.05, 0.06, 24, 2, 0x7a5638), // ears
   ]),
-  obj('animals', 'cow', 'Cow', 1, 1, [
-    ...[[0.2, 0.33], [0.2, 0.6], [0.63, 0.33], [0.63, 0.6]].map(([x, y]) => box(x!, y!, 0.07, 0.07, 0, 9, 0x3a3a3a)),
-    // the body is cut into uneven blocks, some black, so the patches spread over the top and down the
-    // sides like a Holstein's (written from the bottom layer up, rows along y, columns along x)
-    ...cowBody(),
-    box(0.3, 0.42, 0.14, 0.16, 6, 3, 0xf0a8b4), // udder
-    box(0.15, 0.48, 0.03, 0.04, 11, 9, 0x26262a), // tail
-    box(0.72, 0.37, 0.16, 0.26, 14, 9, 0xf4f2ee), // head
-    box(0.88, 0.41, 0.06, 0.18, 14, 4, 0xf0a8b4), // muzzle
-    box(0.73, 0.31, 0.05, 0.06, 20, 2, 0x26262a), box(0.73, 0.63, 0.05, 0.06, 20, 2, 0x26262a), // ears
-    box(0.76, 0.39, 0.04, 0.04, 23, 2, 0xe8dcc0), box(0.76, 0.57, 0.04, 0.04, 23, 2, 0xe8dcc0), // horns
-  ]),
+  cow('cow', 'Cow', cowBody(), { head: 0xf4f2ee, muzzle: 0xf0a8b4, ears: 0x26262a, legs: 0x3a3a3a, tail: 0x26262a }),
+  cow('brown-cow', 'Brown cow', [box(0.18, 0.32, 0.54, 0.36, 9, 11, 0xb07a4a)], { head: 0xa06c40, muzzle: 0xe8dcc8, ears: 0x8a5a34, legs: 0x6a4a30, tail: 0x4a3222 }),
+  cow('white-faced-cow', 'White-faced cow', [box(0.18, 0.32, 0.54, 0.36, 9, 11, 0x8a3a22)], { head: 0xf4f2ee, muzzle: 0xf0c8c0, ears: 0x8a3a22, legs: 0x6a2a18, tail: 0xf4f2ee }),
   obj('woodland', 'woodland-oak', 'Oak', 2, 2, [
     cyl(0.84, 0.84, 0.32, 0.32, 0, 30, 0x5a4632), // a thick, short trunk
     cyl(0.92, 0.92, 0.16, 0.16, 30, 36, 0x5a4632), // its leader, up to the top clump
