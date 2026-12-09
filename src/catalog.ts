@@ -1579,7 +1579,7 @@ const ITEMS: readonly CatalogItem[] = [
   hen('black-chicken', 'Black chicken', 0x2a2a30, 0x18181c),
   duck('duck', 'Duck', 0xf8fafc, 0xe5e7eb, 0x166534),
   duck('white-duck', 'White duck', 0xf8f6f0, 0xece8de, 0xf8f6f0),
-  duck('brown-duck', 'Brown duck', 0x8a6a48, 0x6a5038, 0x7a5a3c),
+  duck('yellow-duck', 'Yellow duck', 0xf4d03f, 0xe2b92e, 0xf4d03f),
   obj('animals', 'pig', 'Pig', 1, 1, [
     ...[[0.24, 0.32], [0.24, 0.6], [0.64, 0.32], [0.64, 0.6]].map(([x, y]) => box(x!, y!, 0.08, 0.08, 0, 4, 0xd88a96)),
     box(0.2, 0.3, 0.56, 0.4, 4, 11, 0xf2a7b0), // body
@@ -3218,7 +3218,7 @@ export const isWaterTile = (id: string): boolean => getTileDef(id).bank !== unde
 
 // Things that float sit down at the water's surface when they are on water (#17); on land they stand
 // on the ground as before. The footbridge spans at ground level, so it does not float.
-const FLOATING: ReadonlySet<string> = new Set(['lily-pads', 'reeds', 'stepping-stones', 'rowboat', 'duck', 'white-duck', 'brown-duck']);
+const FLOATING: ReadonlySet<string> = new Set(['lily-pads', 'reeds', 'stepping-stones', 'rowboat', 'duck', 'white-duck', 'yellow-duck']);
 export const floats = (id: string): boolean => FLOATING.has(id);
 export const getWallStyle = (id: string) => getOfKind('wall', id);
 export const getPaint = (id: string) => getOfKind('paint', id);

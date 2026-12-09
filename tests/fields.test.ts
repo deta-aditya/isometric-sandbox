@@ -66,7 +66,7 @@ for (const id of tray) for (const tile of [id, `${id}-y`]) {
 ok('a field joins its own tiles and banks only where the patch ends');
 
 // a duck is one item: on land it stands on its legs, afloat it swims, at the same size either way
-for (const id of ['duck', 'white-duck', 'brown-duck']) {
+for (const id of ['duck', 'white-duck', 'yellow-duck']) {
   const d = getObjectDef(id);
   assert.equal(d.group, 'animals');
   ([0, 1, 2, 3] as const).forEach((r) => {
