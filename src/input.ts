@@ -208,6 +208,10 @@ export const bindInput = (
       case 'r':
       case 'R':
         return dispatch({ type: 'rotate', dir: e.shiftKey ? -1 : 1 });
+      // T: Brush, Line or Box for floors, paths and fields (#58)
+      case 't':
+      case 'T':
+        return dispatch({ type: 'cycleTileShape' });
       case 'b':
       case 'B':
         return dispatch({ type: 'toggleBulldoze' });

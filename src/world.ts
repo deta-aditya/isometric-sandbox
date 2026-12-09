@@ -80,6 +80,7 @@ export type WallSegment = Edge & Readonly<{ styleId: string; opening: string | n
 export type Drag =
   | Readonly<{ mode: 'wall'; start: Cell }> // start is a grid vertex
   | Readonly<{ mode: 'square'; start: Cell }> // start is a cell
+  | Readonly<{ mode: 'shape'; start: Cell }> // laying a Line or Box of floor, path or field (#58); start is a cell
   | Readonly<{ mode: 'paint' }>
   | Readonly<{ mode: 'brush'; last: Point }> // painting terrain with the round brush; `last` is where the stroke has reached
   | Readonly<{ mode: 'run'; start: Cell }> // laying a straight run of road pieces, in the row it started
@@ -181,6 +182,12 @@ export type Selection =
 // How wall styles are built: one straight run at a time, or a square (all four sides of a rectangle)
 export type WallMode = 'line' | 'square';
 
+// How floors, paths and fields are laid (#58): with the brush along the pointer's trail, as a straight
+// Line from where a drag starts to where it ends, or as a filled Box between the two corners. One
+// setting for all of them, kept across items like the wall mode.
+export type TileShape = 'brush' | 'line' | 'box';
+export const TILE_SHAPES: readonly TileShape[] = ['brush', 'line', 'box'];
+
 // How walls are shown on the 1st floor: all full height, cut away where they hide a room, or all cut low
 export type WallView = 'up' | 'cutaway' | 'down';
 
@@ -204,6 +211,7 @@ export type State = Readonly<{
   trayOpen: boolean; // item tray for the current category
   tool: Tool; // what a click does; the selected item is kept while bulldozing
   wallMode: WallMode; // kept across wall styles, so switching style keeps the mode
+  tileShape: TileShape; // how floors, paths and fields are laid (#58), kept across items
   selection: Selection | null;
   wallView: WallView; // a view setting, so it is not part of undo history
   showGrid: boolean; // also a view setting
@@ -266,7 +274,9 @@ export type Action =
   | { type: 'rotateView'; dir: 1 | -1 } // turn the camera a quarter, clockwise or back
   | { type: 'deleteSelection' }
   | { type: 'setWallMode'; mode: WallMode }
-  | { type: 'toggleWallMode' };
+  | { type: 'toggleWallMode' }
+  | { type: 'setTileShape'; shape: TileShape }
+  | { type: 'cycleTileShape' };
 
 const firstGroupOf = (category: CategoryId): GroupId => groupsOf(category)[0]?.id ?? 'decor';
 const firstItemIn = (group: GroupId): string => itemsIn(group)[0]?.id ?? '';
@@ -291,6 +301,7 @@ export const initialState: State = {
   trayOpen: false,
   tool: 'select',
   wallMode: 'line',
+  tileShape: 'brush',
   selection: null,
   wallView: 'cutaway',
   showGrid: true,
@@ -1218,6 +1229,42 @@ const paint = (s: State, cell: Cell, defId: string): State => {
   };
 };
 
+
+// ===== Lines and boxes of floor (#58) =====
+// Floors, paths and fields can be laid as a shape; water, terrain and everything else cannot.
+export const shapeable = (id: string): boolean => {
+  const item = getItem(id);
+  return item.kind === 'tile' && item.group !== 'water';
+};
+
+// The cells a Line or Box drag covers, in view space: a Line runs from the start along whichever
+// axis the pointer has moved further on, a Box fills the rectangle between the two corners. Either way
+// the shape is a rectangle; `shapeCells` keeps the cells in it that can take a tile.
+export const shapeRect = (s: State): Rect | null => {
+  if (s.drag?.mode !== 'shape') return null;
+  const a = s.drag.start;
+  const b = s.hover ?? a;
+  if (s.tileShape === 'box') return rectBetween(a, b);
+  const alongX = Math.abs(b.x - a.x) >= Math.abs(b.y - a.y);
+  return rectBetween(a, alongX ? { x: b.x, y: a.y } : { x: a.x, y: b.y });
+};
+export const shapeCells = (s: State): readonly Cell[] => {
+  const r = shapeRect(s);
+  return r ? cellsOf(r).filter((c) => canPaint(s, c)) : [];
+};
+
+// Lays one tile kind on many cells at once: one pass over the tiles, so a big box stays quick.
+const paintMany = (s: State, cells: readonly Cell[], defId: string): State => {
+  const now = new Map(s.tiles.map((t) => [cellKey(t), t.defId]));
+  const fresh = cells.filter((c) => canPaint(s, c) && now.get(cellKey(c)) !== defId);
+  if (fresh.length === 0) return s;
+  const keys = new Set(fresh.map(cellKey));
+  return {
+    ...s,
+    tiles: [...s.tiles.filter((t) => !keys.has(cellKey(t))), ...fresh.map((c) => ({ x: c.x, y: c.y, defId }))],
+  };
+};
+
 const replaceWall = (s: State, wall: WallSegment, next: WallSegment | null): State => ({
   ...s,
   walls: next ? s.walls.map((w) => (w === wall ? next : w)) : s.walls.filter((w) => w !== wall),
@@ -1699,6 +1746,7 @@ const updateInView = (state: State, action: Action): State => {
         }
         case 'tile':
           if (state.shiftHeld) return applyFloorFill(state, floorFill(state), fieldFor(item.id, state.rotation));
+          if (shapeable(item.id) && state.tileShape !== 'brush') return { ...state, hover: action.cell, drag: { mode: 'shape', start: action.cell } };
           return { ...paint(state, action.cell, fieldFor(item.id, state.rotation)), drag: { mode: 'paint' } };
         case 'terrain': {
           const at: State = { ...state, hover: action.cell, point: action.point };
@@ -1740,6 +1788,7 @@ const updateInView = (state: State, action: Action): State => {
         return plan?.valid ? placeCulvert(done, plan) : done;
       }
       if (state.drag.mode === 'wallPaint') return applyPaint(done, paintPlan(state));
+      if (state.drag.mode === 'shape') return paintMany(done, shapeCells(state), fieldFor(state.selectedId, state.rotation));
       const item = getItem(state.selectedId);
       return item.kind === 'wall' && (state.drag.mode === 'wall' || state.drag.mode === 'square')
         ? placeWalls(done, wallDraft(state), item.id, state.drag.mode === 'wall')
@@ -1902,6 +1951,16 @@ const updateInView = (state: State, action: Action): State => {
 
     case 'setWallMode':
       return state.wallMode === action.mode ? state : { ...state, wallMode: action.mode, drag: null };
+
+    case 'setTileShape':
+      return state.tileShape === action.shape ? state : { ...state, tileShape: action.shape, drag: null };
+
+    // T steps through Brush, Line and Box while a floor, path or field is in hand (#58)
+    case 'cycleTileShape': {
+      if (state.tool !== 'build' || !shapeable(state.selectedId)) return state;
+      const next = TILE_SHAPES[(TILE_SHAPES.indexOf(state.tileShape) + 1) % TILE_SHAPES.length]!;
+      return { ...state, tileShape: next, drag: null };
+    }
 
     case 'toggleWallMode':
       return { ...state, wallMode: state.wallMode === 'line' ? 'square' : 'line', drag: null };

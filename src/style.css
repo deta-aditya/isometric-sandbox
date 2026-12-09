@@ -1273,6 +1273,32 @@ kbd {
   }
 }
 
+/* ---------- Brush, Line or Box for floors, paths and fields (#58, in the tool chip) ---------- */
+.tile-shapes {
+  display: flex;
+  gap: 3px;
+  margin-top: 3px;
+}
+
+.tile-shapes[hidden] {
+  display: none;
+}
+
+.shape-toggle {
+  height: 20px;
+  padding: 0 7px;
+  border-color: #334155;
+  font-size: 11px;
+  line-height: 1;
+  color: #94a3b8;
+}
+
+.shape-toggle.active {
+  border-color: #3b82f6;
+  color: #e2e8f0;
+  background: #1e3a5f;
+}
+
 /* ---------- Terrain brush size (in the tool chip, under the item's name) ---------- */
 .brush-size {
   display: flex;

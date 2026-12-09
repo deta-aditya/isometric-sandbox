@@ -16,7 +16,7 @@ import {
 } from '../catalog';
 import { GUIDES_ENABLED, LEVELS, LEVEL_SHORT_NAMES } from '../config';
 import type { HistoryAction } from '../history';
-import { type Blueprint, type Guide, type State, type WallMode, type WallView, boxTargets, canSaveBlueprint, guideDragTarget, guideUnder, bulldozePlan, pieceCount, culvertPlan, eraseTarget, floorFill, openingPlan, paintPlan, sourceItem, squareDraft, terrainFill, wallAt, wallDraft } from '../world';
+import { type Blueprint, type Guide, type State, type TileShape, type WallMode, type WallView, TILE_SHAPES, shapeRect, shapeable, boxTargets, canSaveBlueprint, guideDragTarget, guideUnder, bulldozePlan, pieceCount, culvertPlan, eraseTarget, floorFill, openingPlan, paintPlan, sourceItem, squareDraft, terrainFill, wallAt, wallDraft } from '../world';
 import { BLUEPRINT_ICON, BULLDOZE_ICON, GUIDE_ICON, type Icons, PICKER_ICON, SAVE_BLUEPRINT_ICON, SELECT_ICON, squareIcon } from './icons';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, html?: string) => {
@@ -62,6 +62,11 @@ const hint = (item: CatalogItem, state: State): string => {
       return `${fp.w}x${fp.h}`;
     }
     case 'tile':
+      if (shapeable(item.id) && state.tileShape !== 'brush') {
+        // a Line or Box (#58); a field's rows still turn with R (#41)
+        const what = state.tileShape === 'line' ? 'Line · drag a run' : 'Box · drag corners';
+        return item.field ? `${what} · R turns rows` : what;
+      }
       return item.field ? 'drag · R turns rows' : 'drag to paint'; // a field's rows turn with R (#41)
     case 'culvert':
       return item.piece ? 'drag where a canal meets a stream' : 'drag across the end of a channel';
@@ -160,7 +165,12 @@ const toolChip = (state: State): Readonly<{ icon: string; title: string; detail:
               ? (paintPlan(state)?.targets.length ?? 0)
               : wallDraft(state).length;
       const square = squareDraft(state);
-      const detail = square
+      const shape = shapeRect(state);
+      const detail = shape
+        ? state.tileShape === 'line'
+          ? `Line · ${Math.max(shape.w, shape.h)}`
+          : `Box · ${shape.w}x${shape.h}`
+        : square
         ? `Square · ${square.w}x${square.h}`
         : draft
           ? `${draft} segment${draft === 1 ? '' : 's'}`
@@ -262,7 +272,16 @@ export const createHud = (dispatch: (a: HistoryAction) => void, icons: Icons, pr
   larger.setAttribute('aria-label', 'Larger brush');
   brushValue.setAttribute('aria-label', 'Brush size');
   brush.append(smaller, brushValue, larger);
-  toolText.append(toolTitle, toolDetail, brush, filters, clearGuides);
+  // With a floor, path or field selected: how it is laid (#58). T steps through them too.
+  const shapes = el('div', 'tile-shapes');
+  const SHAPE_LABELS: Record<TileShape, string> = { brush: 'Brush', line: 'Line', box: 'Box' };
+  const shapeButtons = TILE_SHAPES.map((shape) => {
+    const b = button('shape-toggle', SHAPE_LABELS[shape], () => dispatch({ type: 'setTileShape', shape }));
+    b.title = `${SHAPE_LABELS[shape]} (T steps through)`;
+    return { shape, el: b };
+  });
+  shapes.append(...shapeButtons.map((s) => s.el));
+  toolText.append(toolTitle, toolDetail, brush, shapes, filters, clearGuides);
   tool.append(toolIcon, toolText);
 
   // ----- Center: one icon per category -----
@@ -581,6 +600,12 @@ export const createHud = (dispatch: (a: HistoryAction) => void, icons: Icons, pr
     const painting = state.tool === 'build' && getItem(state.selectedId).kind === 'terrain';
     brush.toggleAttribute('hidden', !painting);
     brushValue.textContent = String(state.brushSize);
+    shapes.toggleAttribute('hidden', !(state.tool === 'build' && shapeable(state.selectedId)));
+    shapeButtons.forEach((b) => {
+      const on = b.shape === state.tileShape;
+      b.el.classList.toggle('active', on);
+      b.el.setAttribute('aria-pressed', String(on));
+    });
     const selecting = state.tool === 'select';
     filters.toggleAttribute('hidden', !selecting && state.tool !== 'bulldoze');
     filters.classList.toggle('for-select', selecting);

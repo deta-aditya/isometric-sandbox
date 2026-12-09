@@ -192,6 +192,7 @@ const dragForward = (d: Drag, turn: Turn): Drag => {
     case 'wall':
       return { ...d, start: t.vertex(d.start) };
     case 'square':
+    case 'shape':
     case 'box':
     case 'run':
       return { ...d, start: t.cell(d.start) };

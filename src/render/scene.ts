@@ -17,6 +17,7 @@ import {
   culvertPlan,
   culvertRun,
   floorFill,
+  shapeRect,
   paintPlan,
   tileAt,
   eraseTarget,
@@ -525,6 +526,9 @@ export const createScene = (world: Container) => {
         // Shift: every tile the fill reaches, in the floor's color
         const fill = floorFill(state);
         if (fill) return fill.cells.forEach((c) => drawFootprint(overlay, { ...c, w: 1, h: 1 }, item.color, 0.7));
+        // a Line or Box being dragged (#58): the whole rectangle in the floor's color
+        const shape = shapeRect(state);
+        if (shape) return drawFootprint(overlay, shape, item.color, 0.7);
         if (!canPaint(state, state.hover)) return drawFootprint(overlay, cell, INVALID);
         drawFootprint(overlay, cell, item.color, 0.7);
         // a field shows which way its rows will run (R turns them, #41)
