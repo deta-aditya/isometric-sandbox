@@ -988,6 +988,17 @@ const COURTS: readonly ObjectDef[] = [
 
 
 
+// A cow's spotted body (#41): blocks of uneven size, B black and W white, bottom layer then top.
+const cowBody = (): Part[] => {
+  const xs = [0.18, 0.27, 0.4, 0.5, 0.62, 0.72], ys = [0.32, 0.43, 0.55, 0.68], zs = [9, 15, 20];
+  const layers = [
+    ['WBWWW', 'WWWWB', 'BWWWB'],
+    ['WBBWW', 'WBWWB', 'BWWBB'],
+  ];
+  return layers.flatMap((rows, k) => rows.flatMap((row, j) => [...row].map((c, i) =>
+    box(xs[i]!, ys[j]!, xs[i + 1]! - xs[i]!, ys[j + 1]! - ys[j]!, zs[k]!, zs[k + 1]! - zs[k]!, c === 'B' ? 0x26262a : 0xf4f2ee))));
+};
+
 // ===== Fields (#41) =====
 // A field is a painted tile like Canal. Its look (rows, the bank round a patch) is drawn from its id in
 // render/patterns.ts; here each crop gets its two tiles, one per row direction. The color is the
@@ -1567,17 +1578,17 @@ const ITEMS: readonly CatalogItem[] = [
     box(0.82, 0.42, 0.04, 0.04, 27, 4, 0x8a8478), box(0.82, 0.54, 0.04, 0.04, 27, 4, 0x8a8478), // horns
     box(0.83, 0.34, 0.05, 0.06, 24, 2, 0x7a5638), box(0.83, 0.6, 0.05, 0.06, 24, 2, 0x7a5638), // ears
   ]),
-  obj('animals', 'cow', 'Cow', 2, 1, [
-    ...[[0.35, 0.32], [0.35, 0.58], [1.45, 0.32], [1.45, 0.58]].map(([x, y]) => box(x!, y!, 0.1, 0.1, 0, 14, 0x3a3a3a)),
-    // a black and white body in four pieces
-    box(0.3, 0.3, 0.3, 0.4, 14, 16, 0xf4f2ee), box(0.6, 0.3, 0.3, 0.4, 14, 16, 0x26262a),
-    box(0.9, 0.3, 0.35, 0.4, 14, 16, 0xf4f2ee), box(1.25, 0.3, 0.35, 0.4, 14, 16, 0x26262a),
-    box(0.55, 0.42, 0.2, 0.16, 10, 4, 0xf0a8b4), // udder
-    box(0.26, 0.48, 0.04, 0.04, 16, 14, 0x26262a), // tail
-    box(1.6, 0.37, 0.28, 0.26, 22, 12, 0xf4f2ee), // head
-    box(1.88, 0.4, 0.08, 0.2, 22, 6, 0xf0a8b4), // muzzle
-    box(1.62, 0.29, 0.08, 0.08, 30, 3, 0x26262a), box(1.62, 0.63, 0.08, 0.08, 30, 3, 0x26262a), // ears
-    box(1.66, 0.38, 0.06, 0.05, 34, 3, 0xe8dcc0), box(1.66, 0.57, 0.06, 0.05, 34, 3, 0xe8dcc0), // horns
+  obj('animals', 'cow', 'Cow', 1, 1, [
+    ...[[0.2, 0.33], [0.2, 0.6], [0.63, 0.33], [0.63, 0.6]].map(([x, y]) => box(x!, y!, 0.07, 0.07, 0, 9, 0x3a3a3a)),
+    // the body is cut into uneven blocks, some black, so the patches spread over the top and down the
+    // sides like a Holstein's (written from the bottom layer up, rows along y, columns along x)
+    ...cowBody(),
+    box(0.3, 0.42, 0.14, 0.16, 6, 3, 0xf0a8b4), // udder
+    box(0.15, 0.48, 0.03, 0.04, 11, 9, 0x26262a), // tail
+    box(0.72, 0.37, 0.16, 0.26, 14, 9, 0xf4f2ee), // head
+    box(0.88, 0.41, 0.06, 0.18, 14, 4, 0xf0a8b4), // muzzle
+    box(0.73, 0.31, 0.05, 0.06, 20, 2, 0x26262a), box(0.73, 0.63, 0.05, 0.06, 20, 2, 0x26262a), // ears
+    box(0.76, 0.39, 0.04, 0.04, 23, 2, 0xe8dcc0), box(0.76, 0.57, 0.04, 0.04, 23, 2, 0xe8dcc0), // horns
   ]),
   obj('woodland', 'woodland-oak', 'Oak', 2, 2, [
     cyl(0.84, 0.84, 0.32, 0.32, 0, 30, 0x5a4632), // a thick, short trunk
