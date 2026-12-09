@@ -239,47 +239,6 @@ kbd {
   border-color: #94a3b8;
 }
 
-/* Line | Square switch: stacked over the whole card on hover, and kept up on the selected card */
-.modes {
-  position: absolute;
-  inset: 4px;
-  display: none;
-  flex-direction: column;
-  gap: 3px;
-  padding: 2px;
-  border-radius: 6px;
-  background: #0f172a;
-}
-
-.item-card:hover .modes,
-.item-card.active .modes {
-  display: flex;
-}
-
-.mode {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  padding: 0 3px;
-  font-size: 12px;
-  color: #cbd5e1;
-  border-color: #1e293b;
-}
-
-.mode img {
-  flex: none;
-  width: 22px;
-  height: 22px;
-}
-
-.mode.active {
-  background: #14532d;
-  border-color: #4ade80;
-  color: #f0fdf4;
-}
-
 .item {
   position: relative;
   display: flex;
@@ -1273,18 +1232,19 @@ kbd {
   }
 }
 
-/* ---------- Brush, Line or Box for floors, paths and fields (#58, in the tool chip) ---------- */
-.tile-shapes {
+/* ---------- How the item in hand is laid (#58, in the tool chip): Brush, Line, Box; or Line, Square for walls ---------- */
+.chip-modes {
   display: flex;
   gap: 3px;
   margin-top: 3px;
 }
 
-.tile-shapes[hidden] {
+.chip-modes[hidden],
+.mode-toggle[hidden] {
   display: none;
 }
 
-.shape-toggle {
+.mode-toggle {
   height: 20px;
   padding: 0 7px;
   border-color: #334155;
@@ -1293,7 +1253,7 @@ kbd {
   color: #94a3b8;
 }
 
-.shape-toggle.active {
+.mode-toggle.active {
   border-color: #3b82f6;
   color: #e2e8f0;
   background: #1e3a5f;

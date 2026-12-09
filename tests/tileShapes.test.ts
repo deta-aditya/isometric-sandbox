@@ -58,3 +58,11 @@ h = run(initialHistory, { type: 'rotateView', dir: 1 }, { type: 'select', id: 'w
 assert.equal(count(h), 4);
 assert.ok(h.state.tiles.every((t) => t.x >= 0 && t.y >= 0));
 ok('a box from a turned camera stays on the map');
+
+// walls keep Line and Square, set from the chip (setWallMode) or with M, and T leaves them alone
+h = run(initialHistory, { type: 'select', id: 'brick' }, { type: 'setWallMode', mode: 'square' });
+assert.equal(h.state.wallMode, 'square');
+h = run(h, { type: 'cycleTileShape' }, { type: 'toggleWallMode' });
+assert.equal(h.state.wallMode, 'line');
+assert.equal(h.state.tileShape, 'brush');
+ok('walls switch Line and Square on their own setting');

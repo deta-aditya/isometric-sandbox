@@ -2,8 +2,8 @@
 // so every item (including new ones) gets an icon that matches what gets placed.
 import type { WallTextureId } from './wallTextures';
 import { Container, Graphics, type Renderer } from 'pixi.js';
-import { CATALOG, type CatalogItem, type OpeningDef, type OpeningLook, type TileDef, getOpeningDef, getTileDef, getWallStyle, isPiece } from '../catalog';
-import { CUT_WALL_H, WALL_H } from '../config';
+import { CATALOG, type CatalogItem, type OpeningDef, type OpeningLook, type TileDef, getOpeningDef, getWallStyle, isPiece } from '../catalog';
+import { WALL_H } from '../config';
 import { cellsOf, sizeOf, toScreen } from '../geometry';
 import { type State, initialState } from '../world';
 import { waterLayers } from './water';
@@ -53,7 +53,6 @@ const SAVE_BLUEPRINT_SVG = sheet(
 );
 
 // Square-mode preview for each wall style, shown on the wall card's mode switch
-export const squareIcon = (wallId: string): string => `square:${wallId}`;
 
 const GRASS = 0x4b8f55;
 const ICON_WALL = 0xe7e5e4;
@@ -160,25 +159,6 @@ const wallWithOpening = (g: Graphics, opening: OpeningDef): void => {
   drawWall(g, opening.gate ? piece(PREVIEW_FENCE, 'x', 0, 1, 0, opening) : piece('plaster', 'x', 0, 1, WALL_H, opening, ICON_WALL));
 };
 
-// A small 2x2 room in cutaway: floor, tall back walls, low front walls
-const roomPreview = (g: Graphics, wallId: string): void => {
-  const style = getWallStyle(wallId);
-  if (style.fence) {
-    // a fenced square: no floor, no cutaway, just the fence all round
-    patch(g, 2, 2, GRASS);
-    [0, 1].forEach((i) => [0, 2].forEach((y) => drawWall(g, piece(wallId, 'x', i, y, 0))));
-    [0, 1].forEach((j) => [0, 2].forEach((x) => drawWall(g, piece(wallId, 'y', x, j, 0))));
-    return;
-  }
-  patch(g, 2, 2, getTileDef(style.floor ?? 'wood-floor').color);
-  const wall = (axis: 'x' | 'y', x: number, y: number, height: number) =>
-    drawWall(g, { axis, x, y, height, color: style.color, opening: null, alpha: 1 });
-  [0, 1].forEach((i) => wall('x', i, 0, WALL_H));
-  [0, 1].forEach((j) => wall('y', 0, j, WALL_H));
-  [0, 1].forEach((i) => wall('x', i, 2, CUT_WALL_H));
-  [0, 1].forEach((j) => wall('y', 2, j, CUT_WALL_H));
-};
-
 // A wide opening across three wall segments: start, middle, end
 const spanPreview = (g: Graphics, item: OpeningDef): void => {
   patch(g, 3, 1, GRASS);
@@ -236,9 +216,6 @@ export const toDataUrl = (renderer: Renderer, draw: (g: Graphics) => Container |
 export const createIcons = (renderer: Renderer): Icons =>
   new Map([
     ...CATALOG.filter((item) => !isPiece(item)).map((item) => [item.id, toDataUrl(renderer, (g) => drawPreview(g, item))] as const),
-    ...CATALOG.filter((i) => i.kind === 'wall').map(
-      (w) => [squareIcon(w.id), toDataUrl(renderer, (g) => roomPreview(g, w.id))] as const,
-    ),
     [BULLDOZE_ICON, toDataUrl(renderer, drawBulldozer)] as const,
     [SELECT_ICON, `data:image/svg+xml,${encodeURIComponent(SELECT_SVG)}`] as const,
     [PICKER_ICON, `data:image/svg+xml,${encodeURIComponent(PICKER_SVG)}`] as const,

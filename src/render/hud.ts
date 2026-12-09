@@ -17,7 +17,7 @@ import {
 import { GUIDES_ENABLED, LEVELS, LEVEL_SHORT_NAMES } from '../config';
 import type { HistoryAction } from '../history';
 import { type Blueprint, type Guide, type State, type TileShape, type WallMode, type WallView, TILE_SHAPES, shapeRect, shapeable, boxTargets, canSaveBlueprint, guideDragTarget, guideUnder, bulldozePlan, pieceCount, culvertPlan, eraseTarget, floorFill, openingPlan, paintPlan, sourceItem, squareDraft, terrainFill, wallAt, wallDraft } from '../world';
-import { BLUEPRINT_ICON, BULLDOZE_ICON, GUIDE_ICON, type Icons, PICKER_ICON, SAVE_BLUEPRINT_ICON, SELECT_ICON, squareIcon } from './icons';
+import { BLUEPRINT_ICON, BULLDOZE_ICON, GUIDE_ICON, type Icons, PICKER_ICON, SAVE_BLUEPRINT_ICON, SELECT_ICON } from './icons';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, html?: string) => {
   const e = document.createElement(tag);
@@ -77,10 +77,6 @@ const hint = (item: CatalogItem, state: State): string => {
   }
 };
 
-const MODES: readonly { mode: WallMode; label: string }[] = [
-  { mode: 'line', label: 'Line' },
-  { mode: 'square', label: 'Square' },
-];
 
 // What the chip on the left of the bar says for the current tool and selection
 const toolChip = (state: State): Readonly<{ icon: string; title: string; detail: string }> => {
@@ -272,16 +268,24 @@ export const createHud = (dispatch: (a: HistoryAction) => void, icons: Icons, pr
   larger.setAttribute('aria-label', 'Larger brush');
   brushValue.setAttribute('aria-label', 'Brush size');
   brush.append(smaller, brushValue, larger);
-  // With a floor, path or field selected: how it is laid (#58). T steps through them too.
-  const shapes = el('div', 'tile-shapes');
+  // How the item in hand is laid (#58): Brush, Line or Box for floors, paths and fields (T steps through),
+  // Line or Square for walls and fences (M switches). One row in the chip, showing whichever applies.
+  const modes = el('div', 'chip-modes');
   const SHAPE_LABELS: Record<TileShape, string> = { brush: 'Brush', line: 'Line', box: 'Box' };
   const shapeButtons = TILE_SHAPES.map((shape) => {
-    const b = button('shape-toggle', SHAPE_LABELS[shape], () => dispatch({ type: 'setTileShape', shape }));
+    const b = button('mode-toggle', SHAPE_LABELS[shape], () => dispatch({ type: 'setTileShape', shape }));
     b.title = `${SHAPE_LABELS[shape]} (T steps through)`;
-    return { shape, el: b };
+    return { el: b, on: (s: State) => s.tileShape === shape, for: (id: string) => shapeable(id) };
   });
-  shapes.append(...shapeButtons.map((s) => s.el));
-  toolText.append(toolTitle, toolDetail, brush, shapes, filters, clearGuides);
+  const WALL_LABELS: Record<WallMode, string> = { line: 'Line', square: 'Square' };
+  const wallButtons = (['line', 'square'] as const).map((mode) => {
+    const b = button('mode-toggle', WALL_LABELS[mode], () => dispatch({ type: 'setWallMode', mode }));
+    b.title = `${WALL_LABELS[mode]} (M switches)`;
+    return { el: b, on: (s: State) => s.wallMode === mode, for: (id: string) => getItem(id).kind === 'wall' };
+  });
+  const modeButtons = [...shapeButtons, ...wallButtons];
+  modes.append(...modeButtons.map((m) => m.el));
+  toolText.append(toolTitle, toolDetail, brush, modes, filters, clearGuides);
   tool.append(toolIcon, toolText);
 
   // ----- Center: one icon per category -----
@@ -405,10 +409,9 @@ export const createHud = (dispatch: (a: HistoryAction) => void, icons: Icons, pr
     shownCategory = category;
   };
 
-  // Each item is a card. Wall cards also carry a Line | Square switch, shown on hover and on the
-  // selected card; picking a mode selects that wall style in that mode.
+  // Each item is a card. (How walls and floors are laid is chosen in the tool chip, #58.)
   let shownGroup: GroupId | null = null;
-  let items: { id: string; card: HTMLElement; modes: { mode: WallMode; el: HTMLButtonElement }[] }[] = [];
+  let items: { id: string; card: HTMLElement }[] = [];
   const showGroup = (group: GroupId): void => {
     items = itemsIn(group).map((item, i) => {
       const card = el('div', 'item-card');
@@ -417,22 +420,7 @@ export const createHud = (dispatch: (a: HistoryAction) => void, icons: Icons, pr
           dispatch({ type: 'select', id: item.id }),
         ),
       );
-      const modes =
-        item.kind === 'wall'
-          ? MODES.map(({ mode, label }) => ({
-              mode,
-              el: button('mode', `${icon(icons, mode === 'square' ? squareIcon(item.id) : item.id)}<span>${label}</span>`, () => {
-                dispatch({ type: 'select', id: item.id });
-                dispatch({ type: 'setWallMode', mode });
-              }),
-            }))
-          : [];
-      if (modes.length > 0) {
-        const switcher = el('div', 'modes');
-        switcher.append(...modes.map((m) => m.el));
-        card.append(switcher);
-      }
-      return { id: item.id, card, modes };
+      return { id: item.id, card };
     });
     itemsEl.replaceChildren(...items.map((i) => i.card));
     itemsEl.scrollLeft = 0;
@@ -586,7 +574,6 @@ export const createHud = (dispatch: (a: HistoryAction) => void, icons: Icons, pr
     items.forEach((i) => {
       const selected = building && i.id === state.selectedId; // browsing in select mode marks nothing
       i.card.classList.toggle('active', selected);
-      i.modes.forEach((m) => m.el.classList.toggle('active', selected && m.mode === state.wallMode));
     });
     floors.forEach((f) => f.el.classList.toggle('active', f.level === state.level));
 
@@ -600,12 +587,17 @@ export const createHud = (dispatch: (a: HistoryAction) => void, icons: Icons, pr
     const painting = state.tool === 'build' && getItem(state.selectedId).kind === 'terrain';
     brush.toggleAttribute('hidden', !painting);
     brushValue.textContent = String(state.brushSize);
-    shapes.toggleAttribute('hidden', !(state.tool === 'build' && shapeable(state.selectedId)));
-    shapeButtons.forEach((b) => {
-      const on = b.shape === state.tileShape;
+    const inHand = state.tool === 'build';
+    let anyMode = false;
+    modeButtons.forEach((b) => {
+      const shown = inHand && b.for(state.selectedId);
+      anyMode ||= shown;
+      b.el.toggleAttribute('hidden', !shown);
+      const on = shown && b.on(state);
       b.el.classList.toggle('active', on);
       b.el.setAttribute('aria-pressed', String(on));
     });
+    modes.toggleAttribute('hidden', !anyMode);
     const selecting = state.tool === 'select';
     filters.toggleAttribute('hidden', !selecting && state.tool !== 'bulldoze');
     filters.classList.toggle('for-select', selecting);
