@@ -21,6 +21,7 @@ export type GroupId =
   | 'waterside'
   | 'sports'
   | 'farm'
+  | 'animals'
   | 'orchard'
   | 'fields'
   | 'woodland'
@@ -88,7 +89,8 @@ export const CATEGORIES: readonly Category[] = [
       { id: 'lamps', name: 'Lamps' },
       { id: 'waterside', name: 'Waterside' },
       { id: 'sports', name: 'Sports' },
-      { id: 'farm', name: 'Farm' }, // farm buildings and props (#41)
+      { id: 'farm', name: 'Farm' }, // farm props (#41); farm buildings are built with walls
+      { id: 'animals', name: 'Animals' },
       { id: 'orchard', name: 'Orchard' },
       { id: 'woodland', name: 'Woodland' },
       { id: 'desert', name: 'Desert' },
@@ -1451,29 +1453,12 @@ const ITEMS: readonly CatalogItem[] = [
     ...dome(1, 1, 0.78, 73, 16, 0x9ea4aa, 0xd8dde1),
     box(0.97, 1.78, 0.06, 0.05, 3, 70, 0x6b7076),
   ]),
-  obj('farm', 'windmill', 'Windmill', 2, 2, [
-    // a tapering wooden tower on a stone base, a cap, and four latticed sails facing out
-    cyl(0.25, 0.25, 1.5, 1.5, 0, 10, 0x9a9184),
-    cyl(0.32, 0.32, 1.36, 1.36, 10, 18, 0x8a6a4a), cyl(0.42, 0.42, 1.16, 1.16, 28, 16, 0x9a7a56), cyl(0.52, 0.52, 0.96, 0.96, 44, 12, 0x8a6a4a),
-    cone(0.46, 0.46, 1.08, 1.08, 56, 14, 0x5a4636),
-    box(0.92, 1.48, 0.16, 0.12, 48, 8, 0x3f3226), // the hub
-    // sails in a plane in front of the hub: a cross of stocks, cloth beside each
-    box(0.96, 1.6, 0.08, 0.04, 14, 36, 0x6b5640), box(0.96, 1.6, 0.08, 0.04, 56, 40, 0x6b5640),
-    box(1.04, 1.6, 0.2, 0.03, 62, 32, 0xe8dfc8), box(0.76, 1.6, 0.2, 0.03, 16, 30, 0xe8dfc8),
-    box(0.06, 1.6, 0.9, 0.04, 50, 5, 0x6b5640), box(1.04, 1.6, 0.9, 0.04, 50, 5, 0x6b5640),
-    box(0.1, 1.6, 0.8, 0.03, 55, 9, 0xe8dfc8), box(1.1, 1.6, 0.8, 0.03, 40, 10, 0xe8dfc8),
-  ]),
-  obj('farm', 'chicken-coop', 'Chicken coop', 2, 1, [
-    // a little house on legs with a ramp down, and a fenced run beside it with hens
-    ...[[0.1, 0.15], [0.82, 0.15], [0.1, 0.77], [0.82, 0.77]].map(([x, y]) => box(x!, y!, 0.08, 0.08, 0, 8, 0x5a4030)),
-    box(0.06, 0.1, 0.9, 0.8, 8, 14, 0xb0563a), box(0.9, 0.38, 0.06, 0.24, 9, 8, 0x3a2a20),
-    box(0.02, 0.06, 0.98, 0.88, 22, 3, 0x5a4a40), box(0.02, 0.28, 0.98, 0.44, 25, 4, 0x6a5a50),
-    box(0.96, 0.4, 0.12, 0.2, 6, 2, 0x8a6a4a), box(1.08, 0.4, 0.12, 0.2, 3, 2, 0x8a6a4a), box(1.2, 0.4, 0.12, 0.2, 0, 2, 0x8a6a4a),
-    ...[[1.04, 0.04], [1.92, 0.04], [1.04, 0.92], [1.92, 0.92]].map(([x, y]) => box(x!, y!, 0.04, 0.04, 0, 12, 0xd8d2c4)),
-    box(1.04, 0.04, 0.92, 0.02, 11, 1, 0xd8d2c4), box(1.04, 0.94, 0.92, 0.02, 11, 1, 0xd8d2c4), box(1.94, 0.08, 0.02, 0.84, 11, 1, 0xd8d2c4),
-    ...[[1.5, 0.25, 0xf4f1ea], [1.7, 0.62, 0xa86a3a], [1.36, 0.7, 0xf4f1ea]].flatMap(([x, y, c]) => [
-      box(x!, y!, 0.14, 0.09, 0, 5, c!), box(x! + 0.11, y! + 0.02, 0.05, 0.05, 5, 3, c!), box(x! + 0.12, y! + 0.03, 0.03, 0.03, 8, 1, 0xd03a2a),
-    ]),
+  obj('farm', 'chicken-coop', 'Chicken coop', 1, 1, [
+    // a little house on legs with a ramp down from its door; fence a run round it with Building > Fences
+    ...[[0.1, 0.15], [0.62, 0.15], [0.1, 0.77], [0.62, 0.77]].map(([x, y]) => box(x!, y!, 0.08, 0.08, 0, 8, 0x5a4030)),
+    box(0.06, 0.1, 0.7, 0.8, 8, 14, 0xb0563a), box(0.7, 0.38, 0.06, 0.24, 9, 8, 0x3a2a20),
+    box(0.02, 0.06, 0.78, 0.88, 22, 3, 0x5a4a40), box(0.02, 0.28, 0.78, 0.44, 25, 4, 0x6a5a50),
+    box(0.76, 0.4, 0.07, 0.2, 6, 2, 0x8a6a4a), box(0.83, 0.4, 0.07, 0.2, 3, 2, 0x8a6a4a), box(0.9, 0.4, 0.07, 0.2, 0, 2, 0x8a6a4a),
   ]),
   obj('farm', 'tractor', 'Tractor', 2, 1, [
     // big rear wheels and small front ones (rounded with a cross of boxes), a red body and hood
@@ -1536,6 +1521,63 @@ const ITEMS: readonly CatalogItem[] = [
         ];
       }),
     ]),
+  ]),
+
+  // Animals (#41): farm animals to place one by one, each facing +x. A body is cut into pieces where
+  // its colors change (a cow's patches), so no two parts overlap and every facing sorts cleanly.
+  obj('animals', 'chicken', 'Chicken', 1, 1, [
+    box(0.44, 0.42, 0.04, 0.04, 0, 3, 0xe0a030), box(0.44, 0.54, 0.04, 0.04, 0, 3, 0xe0a030), // legs
+    box(0.32, 0.38, 0.3, 0.24, 3, 8, 0xa8643a), // body
+    box(0.26, 0.42, 0.06, 0.16, 8, 7, 0x6a3a22), // tail
+    box(0.62, 0.43, 0.1, 0.14, 9, 7, 0xa8643a), // head
+    box(0.72, 0.47, 0.05, 0.06, 12, 1.5, 0xe0a030), // beak
+    box(0.72, 0.47, 0.03, 0.06, 9, 2.5, 0xd03a2a), // wattle
+    box(0.63, 0.47, 0.08, 0.06, 16, 2.5, 0xd03a2a), // comb
+  ]),
+  obj('animals', 'farm-duck', 'Farm duck', 1, 1, [
+    box(0.46, 0.42, 0.04, 0.04, 0, 2, 0xf08a24), box(0.46, 0.54, 0.04, 0.04, 0, 2, 0xf08a24), // legs
+    box(0.3, 0.38, 0.34, 0.24, 2, 7, 0xf8f6f0), // body
+    box(0.24, 0.44, 0.06, 0.12, 6, 4, 0xece8de), // tail
+    box(0.64, 0.45, 0.06, 0.1, 6, 8, 0xf8f6f0), // neck
+    box(0.62, 0.43, 0.12, 0.14, 14, 6, 0xf8f6f0), // head
+    box(0.74, 0.46, 0.07, 0.08, 15, 2, 0xf08a24), // bill
+  ]),
+  obj('animals', 'pig', 'Pig', 1, 1, [
+    ...[[0.24, 0.32], [0.24, 0.6], [0.64, 0.32], [0.64, 0.6]].map(([x, y]) => box(x!, y!, 0.08, 0.08, 0, 4, 0xd88a96)),
+    box(0.2, 0.3, 0.56, 0.4, 4, 11, 0xf2a7b0), // body
+    box(0.16, 0.48, 0.04, 0.04, 11, 3, 0xe0889a), // curly tail
+    box(0.76, 0.35, 0.14, 0.3, 5, 9, 0xf2a7b0), // head
+    box(0.9, 0.42, 0.05, 0.16, 6, 4, 0xe0889a), // snout
+    box(0.78, 0.37, 0.07, 0.08, 14, 2.5, 0xe0889a), box(0.78, 0.55, 0.07, 0.08, 14, 2.5, 0xe0889a), // ears
+  ]),
+  obj('animals', 'sheep', 'Sheep', 1, 1, [
+    ...[[0.27, 0.33], [0.27, 0.6], [0.64, 0.33], [0.64, 0.6]].map(([x, y]) => box(x!, y!, 0.07, 0.07, 0, 6, 0x2f2a28)),
+    box(0.2, 0.28, 0.58, 0.44, 6, 13, 0xf1ede2), // fleece
+    box(0.78, 0.39, 0.13, 0.22, 10, 9, 0x2f2a28), // head
+    box(0.78, 0.4, 0.09, 0.2, 19, 2, 0xf1ede2), // a tuft of wool on top
+    box(0.8, 0.33, 0.06, 0.06, 16, 2, 0x2f2a28), box(0.8, 0.61, 0.06, 0.06, 16, 2, 0x2f2a28), // ears
+  ]),
+  obj('animals', 'goat', 'Goat', 1, 1, [
+    ...[[0.25, 0.36], [0.25, 0.58], [0.66, 0.36], [0.66, 0.58]].map(([x, y]) => box(x!, y!, 0.06, 0.06, 0, 9, 0x4a3a2c)),
+    box(0.22, 0.34, 0.2, 0.32, 9, 9, 0xe8e2d6), box(0.42, 0.34, 0.32, 0.32, 9, 9, 0x9a6e48), // body, pale at the back
+    box(0.18, 0.47, 0.04, 0.06, 15, 4, 0xe8e2d6), // tail
+    box(0.74, 0.42, 0.08, 0.16, 14, 7, 0x9a6e48), // neck
+    box(0.8, 0.4, 0.15, 0.2, 21, 6, 0x9a6e48), // head
+    box(0.9, 0.46, 0.05, 0.08, 17, 4, 0xe8e2d6), // beard
+    box(0.82, 0.42, 0.04, 0.04, 27, 4, 0x8a8478), box(0.82, 0.54, 0.04, 0.04, 27, 4, 0x8a8478), // horns
+    box(0.83, 0.34, 0.05, 0.06, 24, 2, 0x7a5638), box(0.83, 0.6, 0.05, 0.06, 24, 2, 0x7a5638), // ears
+  ]),
+  obj('animals', 'cow', 'Cow', 2, 1, [
+    ...[[0.35, 0.32], [0.35, 0.58], [1.45, 0.32], [1.45, 0.58]].map(([x, y]) => box(x!, y!, 0.1, 0.1, 0, 14, 0x3a3a3a)),
+    // a black and white body in four pieces
+    box(0.3, 0.3, 0.3, 0.4, 14, 16, 0xf4f2ee), box(0.6, 0.3, 0.3, 0.4, 14, 16, 0x26262a),
+    box(0.9, 0.3, 0.35, 0.4, 14, 16, 0xf4f2ee), box(1.25, 0.3, 0.35, 0.4, 14, 16, 0x26262a),
+    box(0.55, 0.42, 0.2, 0.16, 10, 4, 0xf0a8b4), // udder
+    box(0.26, 0.48, 0.04, 0.04, 16, 14, 0x26262a), // tail
+    box(1.6, 0.37, 0.28, 0.26, 22, 12, 0xf4f2ee), // head
+    box(1.88, 0.4, 0.08, 0.2, 22, 6, 0xf0a8b4), // muzzle
+    box(1.62, 0.29, 0.08, 0.08, 30, 3, 0x26262a), box(1.62, 0.63, 0.08, 0.08, 30, 3, 0x26262a), // ears
+    box(1.66, 0.38, 0.06, 0.05, 34, 3, 0xe8dcc0), box(1.66, 0.57, 0.06, 0.05, 34, 3, 0xe8dcc0), // horns
   ]),
   obj('woodland', 'woodland-oak', 'Oak', 2, 2, [
     cyl(0.84, 0.84, 0.32, 0.32, 0, 30, 0x5a4632), // a thick, short trunk
