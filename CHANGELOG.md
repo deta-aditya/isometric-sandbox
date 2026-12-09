@@ -8,7 +8,8 @@ Each entry has the date it was logged and the todo numbers it covers, so it can 
 
 ## Waiting to be logged
 
-Finished, not yet confirmed by Deta: nothing right now.
+Finished, not yet confirmed by Deta:
+- #41 Farm kit: paint fields of 9 crops like water with rows you turn with R, farm props, orchard trees, and 12 animals; ducks swim on water and stand on land (2026-12-09)
 
 ## Log
 
