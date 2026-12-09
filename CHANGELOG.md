@@ -10,6 +10,7 @@ Each entry has the date it was logged and the todo numbers it covers, so it can 
 
 Finished, not yet confirmed by Deta:
 - #41 Farm kit: paint fields of 9 crops like water with rows you turn with R, farm props, orchard trees, and 12 animals; ducks swim on water and stand on land (2026-12-09)
+- #41b Crops: a new Scenery tab of crop plants to place anywhere, on a field or not: corn stalks, wheat sheaves, cabbages, pumpkins, tomatoes, a strawberry bed, a berry bush and rice seedlings (2026-12-09)
 - #58 Line and Box: lay floors, paths and fields as a straight run or a filled rectangle in one drag, picked in the tool chip or with T; walls pick Line or Square in the tool chip too (2026-12-09)
 
 ## Log
