@@ -22,6 +22,7 @@ export type GroupId =
   | 'sports'
   | 'farm'
   | 'animals'
+  | 'crops'
   | 'orchard'
   | 'fields'
   | 'woodland'
@@ -91,6 +92,7 @@ export const CATEGORIES: readonly Category[] = [
       { id: 'sports', name: 'Sports' },
       { id: 'farm', name: 'Farm' }, // farm props (#41); farm buildings are built with walls
       { id: 'animals', name: 'Animals' },
+      { id: 'crops', name: 'Crops' }, // crop plants to place on their own, on a field or in a garden (#41b)
       { id: 'orchard', name: 'Orchard' },
       { id: 'woodland', name: 'Woodland' },
       { id: 'desert', name: 'Desert' },
@@ -1570,6 +1572,64 @@ const ITEMS: readonly CatalogItem[] = [
         ];
       }),
     ]),
+  ]),
+
+
+  // Crops (#41b): crop plants placed one tile at a time, on a field or anywhere. Parts only touch.
+  obj('crops', 'corn-stalks', 'Corn stalks', 1, 1, [
+    ...[[0.25, 0.25], [0.65, 0.25], [0.25, 0.65], [0.65, 0.65]].flatMap(([x, y], i) => [
+      box(x!, y!, 0.05, 0.05, 0, 30 - (i % 2) * 3, 0x5a8a36), // the stalk
+      box(x! + 0.05, y!, 0.1, 0.05, 12 + i, 1.5, 0x6a9a3c), box(x! - 0.1, y!, 0.1, 0.05, 20 - i, 1.5, 0x6a9a3c), // leaves
+      box(x!, y! + 0.05, 0.05, 0.04, 13, 6, 0xe8c84a), // a cob
+      box(x!, y!, 0.05, 0.05, 30 - (i % 2) * 3, 4, 0xc8a86a), // the tassel
+    ]),
+  ]),
+  obj('crops', 'wheat-sheaves', 'Wheat sheaves', 1, 1, [
+    // three tied bundles standing up: stalks, a twine tie, then the ears fanning out and a tuft on top
+    ...[[0.14, 0.2], [0.56, 0.16], [0.34, 0.58]].flatMap(([x, y], i) => [
+      cyl(x!, y!, 0.2, 0.2, 0, 9 + i, 0xc9a43e), cyl(x!, y!, 0.2, 0.2, 9 + i, 2, 0x8a6a3a),
+      cyl(x! - 0.04, y! - 0.04, 0.28, 0.28, 11 + i, 7, 0xdcbc58), cone(x! - 0.02, y! - 0.02, 0.24, 0.24, 18 + i, 5, 0xe8cc6a),
+    ]),
+  ]),
+  obj('crops', 'cabbages', 'Cabbages', 1, 1, [
+    ...[[0.12, 0.14], [0.56, 0.12], [0.14, 0.58], [0.58, 0.6]].flatMap(([x, y]) => [
+      box(x!, y!, 0.28, 0.28, 0, 5, 0x5f9a46), box(x! + 0.07, y! + 0.07, 0.14, 0.14, 5, 4, 0xb5d98a),
+    ]),
+  ]),
+  obj('crops', 'pumpkin-patch', 'Pumpkin patch', 1, 1, [
+    box(0.1, 0.1, 0.34, 0.3, 0, 9, 0xe07a24), box(0.25, 0.22, 0.04, 0.05, 9, 3, 0x5a6a2a),
+    box(0.58, 0.18, 0.26, 0.24, 0, 7, 0xe88a2c), box(0.69, 0.27, 0.04, 0.05, 7, 3, 0x5a6a2a),
+    box(0.3, 0.6, 0.22, 0.2, 0, 6, 0xd06a1c), box(0.39, 0.68, 0.04, 0.04, 6, 2, 0x5a6a2a),
+    box(0.62, 0.56, 0.26, 0.26, 0, 1.5, 0x4a7d3a), box(0.1, 0.5, 0.18, 0.3, 0, 1.5, 0x5a8f44), // leaves
+    box(0.46, 0.2, 0.12, 0.04, 0, 1, 0x4a7d3a), box(0.56, 0.42, 0.04, 0.14, 0, 1, 0x4a7d3a), // the vine
+  ]),
+  obj('crops', 'tomato-plants', 'Tomato plants', 1, 1, [
+    ...[[0.3, 0.5], [0.7, 0.48]].flatMap(([cx, cy]) => [
+      box(cx! - 0.02, cy! - 0.02, 0.04, 0.04, 0, 26, 0x8a6a4a), // the stake
+      box(cx! - 0.14, cy! - 0.1, 0.12, 0.2, 4, 14, 0x4a7d3a), box(cx! + 0.02, cy! - 0.1, 0.12, 0.2, 6, 14, 0x5a8f44),
+      box(cx! - 0.17, cy! - 0.03, 0.03, 0.05, 8, 3, 0xd8322a), box(cx! + 0.14, cy!, 0.03, 0.05, 12, 3, 0xd8322a),
+      box(cx! - 0.17, cy! + 0.04, 0.03, 0.04, 13, 3, 0xe85a2a), // one still ripening
+    ]),
+  ]),
+  obj('crops', 'strawberry-bed', 'Strawberry bed', 1, 1, [
+    box(0.1, 0.15, 0.8, 0.05, 0, 4, 0x8a6a4a), box(0.1, 0.8, 0.8, 0.05, 0, 4, 0x8a6a4a),
+    box(0.1, 0.2, 0.05, 0.6, 0, 4, 0x7a5a3c), box(0.85, 0.2, 0.05, 0.6, 0, 4, 0x7a5a3c), // the wooden frame
+    box(0.15, 0.2, 0.7, 0.6, 0, 3, 0x4e3a28), // soil
+    ...[0.2, 0.43, 0.66].flatMap((x, i) => [0.24, 0.52].flatMap((y, j) => [
+      box(x, y, 0.14, 0.2, 3, 3, (i + j) % 2 ? 0x4a8a3a : 0x5a9a44),
+      box(x + 0.02 + 0.06 * ((i + j) % 2), y + 0.05, 0.04, 0.04, 6, 1.5, 0xe02a3a), // a berry
+    ])),
+  ]),
+  obj('crops', 'berry-bush', 'Berry bush', 1, 1, [
+    cyl(0.2, 0.2, 0.6, 0.6, 0, 14, 0x3e6e34), cyl(0.3, 0.3, 0.4, 0.4, 14, 5, 0x4a7d3a),
+    box(0.16, 0.45, 0.04, 0.05, 6, 2, 0x3a4a9a), box(0.5, 0.16, 0.05, 0.04, 9, 2, 0x4a5aaa), // blueberries
+    box(0.8, 0.4, 0.04, 0.05, 4, 2, 0x3a4a9a), box(0.42, 0.8, 0.05, 0.04, 10, 2, 0x4a5aaa),
+    box(0.44, 0.44, 0.04, 0.04, 19, 1.5, 0x3a4a9a),
+  ]),
+  obj('crops', 'rice-seedlings', 'Rice seedlings', 1, 1, [
+    ...[0.15, 0.45, 0.75].flatMap((x, i) => [0.15, 0.45, 0.75].flatMap((y, j) => [
+      box(x, y, 0.08, 0.08, 0, 7 + ((i + j) % 2) * 2, 0x6aa63e), box(x + 0.02, y + 0.02, 0.04, 0.04, 7 + ((i + j) % 2) * 2, 2, 0x9ccc6a),
+    ])),
   ]),
 
   // Animals (#41): farm animals to place one by one, each facing +x. A body is cut into pieces where
