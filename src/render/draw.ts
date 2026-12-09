@@ -16,7 +16,7 @@ export const drawObject = (g: Graphics, item: ObjectLook, grain?: Grain): void =
   if (def.smart === 'median') return drawMedian(g, item, item.joins ?? [false, false, false, false]);
   if (def.marks) return drawMarks(g, item, grain);
   const sink = item.sink ?? 0;
-  partsOf(def, item.rotation).forEach((p) =>
+  partsOf(def, item.rotation, sink > 0).forEach((p) =>
     SHAPES[p.shape](g, { x: item.x + p.dx, y: item.y + p.dy, w: p.w, h: p.h }, p.z - sink, p.height, p.color, item.alpha),
   );
 };

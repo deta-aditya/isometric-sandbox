@@ -215,6 +215,8 @@ export type GroundLayer = 'road' | 'marking' | 'median';
 export type ObjectDef = Base &
   Readonly<{
     kind: 'object'; w: number; h: number; parts: readonly Part[];
+    // how it looks on water, when it floats there (a duck swims; on land it stands on its legs, #41)
+    afloat?: readonly Part[];
     marks?: readonly Mark[]; cells?: readonly Cell[]; layer?: GroundLayer;
     // a smart piece draws itself from its neighbors of the same kind (a median joins up and rounds its
     // ends), and is laid by dragging, a tile at a time
@@ -988,6 +990,24 @@ const COURTS: readonly ObjectDef[] = [
 
 
 
+// A duck (#41): one item that swims on water and stands on land. Afloat its body sits just above the
+// surface; on land the same duck is lifted onto two orange legs, so both looks are the same size.
+const duck = (id: string, name: string, body: number, tail: number, head: number): ObjectDef => {
+  const swimming = [
+    box(0.36, 0.4, 0.3, 0.2, 1, 6, body),
+    box(0.36, 0.42, 0.08, 0.16, 5, 4, tail),
+    box(0.58, 0.44, 0.12, 0.12, 7, 6, head),
+    box(0.7, 0.47, 0.08, 0.06, 9, 2, 0xf59e0b), // bill
+  ];
+  return {
+    ...obj('animals', id, name, 1, 1, [
+      box(0.46, 0.43, 0.04, 0.04, 0, 2, 0xf59e0b), box(0.46, 0.53, 0.04, 0.04, 0, 2, 0xf59e0b), // legs
+      ...swimming.map((p) => ({ ...p, z: p.z + 1 })),
+    ]),
+    afloat: swimming,
+  };
+};
+
 // Farm animals with color variants (#41), each facing +x.
 const hen = (id: string, name: string, body: number, tail: number): ObjectDef =>
   obj('animals', id, name, 1, 1, [
@@ -1415,12 +1435,6 @@ const ITEMS: readonly CatalogItem[] = [
     box(0.1, 0.9, 0.18, 0.04, 6, 1, 0xd6b38a), // oars
     box(0.72, 0.9, 0.18, 0.04, 6, 1, 0xd6b38a),
   ]),
-  obj('waterside', 'duck', 'Duck', 1, 1, [
-    box(0.36, 0.4, 0.3, 0.2, 1, 6, 0xf8fafc), // body
-    box(0.36, 0.42, 0.08, 0.16, 5, 4, 0xe5e7eb), // tail
-    box(0.58, 0.44, 0.12, 0.12, 7, 6, 0x166534), // head
-    box(0.7, 0.47, 0.08, 0.06, 9, 2, 0xf59e0b), // beak
-  ]),
   obj('waterside', 'fountain', 'Fountain', 2, 2, [
     box(0.1, 0.1, 1.8, 1.8, 0, 6, 0xa8a29e), // basin rim
     box(0.22, 0.22, 1.56, 1.56, 0, 7, 0x38bdf8), // water
@@ -1563,14 +1577,9 @@ const ITEMS: readonly CatalogItem[] = [
   hen('chicken', 'Chicken', 0xa8643a, 0x6a3a22),
   hen('white-chicken', 'White chicken', 0xf4f1ea, 0xe2ddd0),
   hen('black-chicken', 'Black chicken', 0x2a2a30, 0x18181c),
-  obj('animals', 'farm-duck', 'Farm duck', 1, 1, [
-    // the Waterside duck's size, standing on its legs instead of floating
-    box(0.46, 0.43, 0.04, 0.04, 0, 2, 0xf08a24), box(0.46, 0.53, 0.04, 0.04, 0, 2, 0xf08a24), // legs
-    box(0.36, 0.4, 0.3, 0.2, 2, 6, 0xf8f6f0), // body
-    box(0.3, 0.44, 0.06, 0.12, 5, 3, 0xece8de), // tail
-    box(0.58, 0.44, 0.12, 0.12, 8, 6, 0xf8f6f0), // head
-    box(0.7, 0.47, 0.08, 0.06, 10, 2, 0xf08a24), // bill
-  ]),
+  duck('duck', 'Duck', 0xf8fafc, 0xe5e7eb, 0x166534),
+  duck('white-duck', 'White duck', 0xf8f6f0, 0xece8de, 0xf8f6f0),
+  duck('brown-duck', 'Brown duck', 0x8a6a48, 0x6a5038, 0x7a5a3c),
   obj('animals', 'pig', 'Pig', 1, 1, [
     ...[[0.24, 0.32], [0.24, 0.6], [0.64, 0.32], [0.64, 0.6]].map(([x, y]) => box(x!, y!, 0.08, 0.08, 0, 4, 0xd88a96)),
     box(0.2, 0.3, 0.56, 0.4, 4, 11, 0xf2a7b0), // body
@@ -3209,7 +3218,7 @@ export const isWaterTile = (id: string): boolean => getTileDef(id).bank !== unde
 
 // Things that float sit down at the water's surface when they are on water (#17); on land they stand
 // on the ground as before. The footbridge spans at ground level, so it does not float.
-const FLOATING: ReadonlySet<string> = new Set(['lily-pads', 'reeds', 'stepping-stones', 'rowboat', 'duck']);
+const FLOATING: ReadonlySet<string> = new Set(['lily-pads', 'reeds', 'stepping-stones', 'rowboat', 'duck', 'white-duck', 'brown-duck']);
 export const floats = (id: string): boolean => FLOATING.has(id);
 export const getWallStyle = (id: string) => getOfKind('wall', id);
 export const getPaint = (id: string) => getOfKind('paint', id);
@@ -3385,11 +3394,13 @@ export const layerOf = (defId: string): GroundLayer | null => getObjectDef(defId
 
 // Turned and ordered parts, worked out once per object and direction
 const turnedParts = new Map<string, readonly Part[]>();
-export const partsOf = (def: ObjectDef, r: Rotation): readonly Part[] => {
-  const key = `${def.id}:${r}`;
+// afloat: the look on water, for an item that has one (a duck)
+export const partsOf = (def: ObjectDef, r: Rotation, afloat = false): readonly Part[] => {
+  const water = afloat && def.afloat !== undefined;
+  const key = `${def.id}:${r}${water ? ':afloat' : ''}`;
   const cached = turnedParts.get(key);
   if (cached) return cached;
-  const parts = orderParts(def.parts.map((p) => turnPart(p, def.w, def.h, r)));
+  const parts = orderParts((water ? def.afloat! : def.parts).map((p) => turnPart(p, def.w, def.h, r)));
   turnedParts.set(key, parts);
   return parts;
 };

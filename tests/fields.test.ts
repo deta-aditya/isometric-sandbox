@@ -1,6 +1,6 @@
 // Farm fields (#41): painted tiles like Canal, each crop with rows along world x or y
 import { strict as assert } from 'node:assert';
-import { getTileDef, itemsIn, trayItemOf } from '../src/catalog.ts';
+import { getObjectDef, getTileDef, itemsIn, partsOf, trayItemOf } from '../src/catalog.ts';
 import { type History, type HistoryAction, initialHistory, step } from '../src/history.ts';
 import { floorPieces } from '../src/render/floors.ts';
 import { PATTERNS } from '../src/render/patterns.ts';
@@ -64,3 +64,18 @@ for (const id of tray) for (const tile of [id, `${id}-y`]) {
   PATTERNS[tile]!(3, 4, 0, () => undefined).forEach((m) => m.pts.forEach(([u, v]) => assert.ok(u >= -0.2 && u <= 1.2 && v >= -0.2 && v <= 1.2, tile)));
 }
 ok('a field joins its own tiles and banks only where the patch ends');
+
+// a duck is one item: on land it stands on its legs, afloat it swims, at the same size either way
+for (const id of ['duck', 'white-duck', 'brown-duck']) {
+  const d = getObjectDef(id);
+  assert.equal(d.group, 'animals');
+  ([0, 1, 2, 3] as const).forEach((r) => {
+    const land = partsOf(d, r), water = partsOf(d, r, true);
+    assert.equal(land.length, water.length + 2, 'two legs on land');
+    water.forEach((p) => assert.ok(p.dx > -1e-9 && p.dy > -1e-9 && p.dx + p.w < 1 + 1e-9 && p.dy + p.h < 1 + 1e-9 && p.z >= 1));
+    const body = (ps: typeof land) => ps.find((p) => p.height === 6 && p.w * p.h > 0.05)!;
+    assert.equal(body(land).w * body(land).h, body(water).w * body(water).h, 'the same body');
+    assert.equal(Math.min(...land.map((p) => p.z)), 0, 'legs reach the ground');
+  });
+}
+ok('ducks stand on land and swim on water, at one size');
