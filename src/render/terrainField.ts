@@ -37,6 +37,23 @@ const SINK = STREAM_DEPTH / TILE_H;
 const BANK_END = 0.72; // depth where the slope gives way to water
 const EARTH = [126, 98, 66] as const, WET = [96, 80, 58] as const, PEBBLE = [138, 128, 114] as const;
 const SHALLOW = [59, 147, 168] as const, DEEP = [40, 120, 140] as const;
+// The sea (#38) is drawn by the same pass: it sinks like a stream, but its water is turquoise in the
+// shallows along the shore and deep blue further out (by how open the water is around: a wider blur of
+// all water), with a thin line of foam where it meets the shore. Where a stream runs into the sea the
+// colors blend; without a stream mouth a thin bar of sand stays between them.
+const SEA_SHALLOW = [84, 190, 196] as const, SEA_DEEP = [32, 92, 148] as const, FOAM = [234, 242, 238] as const;
+const OPEN_SIGMA = 0.95;
+const OPEN_REACH = 3; // tiles (over 3 sigma)
+const OPEN_PER_TILE = 4; // the openness is smooth, so it is worked out at 4 points per tile and read between them
+// How deep the sea's color is at an openness (1: all water around), with a slow drift so the deep water
+// is not one flat color. Fixed per place, so it matches across chunks and picture sizes.
+const seaColor = (open: number, qx: number, qy: number): [number, number, number] => {
+  const n = valueNoise(qx * 0.21 + 17.3, qy * 0.21 + 5.1) - 0.5;
+  const t0 = Math.max(0, Math.min(1, (open - 0.55) / 0.4));
+  const t = Math.max(0, Math.min(1, t0 * t0 * (3 - 2 * t0) + n * 0.3));
+  const k = 1 + (valueNoise(qx * 0.9 + 3.7, qy * 0.9 + 11.2) - 0.5) * 0.06;
+  return [(SEA_SHALLOW[0] + (SEA_DEEP[0] - SEA_SHALLOW[0]) * t) * k, (SEA_SHALLOW[1] + (SEA_DEEP[1] - SEA_SHALLOW[1]) * t) * k, (SEA_SHALLOW[2] + (SEA_DEEP[2] - SEA_SHALLOW[2]) * t) * k];
+};
 const streamDepth = (f: number): number => {
   const t = Math.max(0, Math.min(1, (f - 0.14) / 0.6));
   return t * t * (3 - 2 * t);
@@ -54,21 +71,23 @@ const valueNoise = (x: number, y: number): number => {
 export const GROUND_KIND = -1;
 export type TerrainLook = Readonly<{ color: number; specks?: readonly number[] }>;
 // kinds[y * w + x] is an index into the looks, or GROUND_KIND
-// stream[y * w + x] is 1 where a stream tile lies; pins[y * w + x] marks the sides of a stream tile that
-// have stonework on them (a culvert's headwall, a canal outlet or inlet): 1 west, 2 north, 4 east, 8 south.
-// The stream is flattened against them: its water reaches straight up to the stone.
+// stream[y * w + x] is 1 where a stream tile lies, 2 where a sea tile lies; pins[y * w + x] marks the
+// sides of a stream tile that have stonework on them (a culvert's headwall, a canal outlet or inlet): 1
+// west, 2 north, 4 east, 8 south. The stream is flattened against them: its water reaches straight up to
+// the stone. 64 and 128 mark a bar on the tile's west or north edge: a stream meets the sea there with no
+// mouth, so a thin strip of land stays between them.
 export type TerrainGrid = Readonly<{ w: number; h: number; kinds: Int16Array; stream: Uint8Array; pins: Uint8Array }>;
 // side 'pool' marks a tile whose water is deep right across (inside a culvert), easing off around it
 // side 'raise' marks an inlet's tile: the stream's water is lowered less near it, rising to the inlet
-export type StreamPin = Readonly<{ x: number; y: number; side: 'west' | 'north' | 'east' | 'south' | 'pool' | 'raise' }>;
-const PIN_BIT = { west: 1, north: 2, east: 4, south: 8, pool: 16, raise: 32 } as const;
+export type StreamPin = Readonly<{ x: number; y: number; side: 'west' | 'north' | 'east' | 'south' | 'pool' | 'raise' | 'bar-west' | 'bar-north' }>;
+const PIN_BIT = { west: 1, north: 2, east: 4, south: 8, pool: 16, raise: 32, 'bar-west': 64, 'bar-north': 128 } as const;
 
 export const terrainGrid = (
   cells: readonly Readonly<{ x: number; y: number; defId: string }>[],
   w: number,
   h: number,
   kindOf: (defId: string) => number,
-  streams: readonly Readonly<{ x: number; y: number }>[] = [],
+  streams: readonly Readonly<{ x: number; y: number; defId?: string }>[] = [],
   streamPins: readonly StreamPin[] = [],
 ): TerrainGrid => {
   const kinds = new Int16Array(w * h).fill(GROUND_KIND);
@@ -77,7 +96,7 @@ export const terrainGrid = (
   });
   const stream = new Uint8Array(w * h);
   streams.forEach((c) => {
-    if (c.x >= 0 && c.y >= 0 && c.x < w && c.y < h) stream[c.y * w + c.x] = 1;
+    if (c.x >= 0 && c.y >= 0 && c.x < w && c.y < h) stream[c.y * w + c.x] = c.defId === 'sea' ? 2 : 1;
   });
   const pins = new Uint8Array(w * h);
   streamPins.forEach((p) => {
@@ -86,13 +105,28 @@ export const terrainGrid = (
   return { w, h, kinds, stream, pins };
 };
 
-// Off the map, a stream at the edge carries on, like terrain
-const streamAt = (g: TerrainGrid, x: number, y: number): boolean =>
-  g.stream[Math.min(g.h - 1, Math.max(0, y)) * g.w + Math.min(g.w - 1, Math.max(0, x))] === 1;
+// Off the map, a stream (or the sea) at the edge carries on, like terrain
+const waterAt = (g: TerrainGrid, x: number, y: number): number => g.stream[Math.min(g.h - 1, Math.max(0, y)) * g.w + Math.min(g.w - 1, Math.max(0, x))]!;
+const streamAt = (g: TerrainGrid, x: number, y: number): boolean => waterAt(g, x, y) > 0;
+const seaAt = (g: TerrainGrid, x: number, y: number): boolean => waterAt(g, x, y) === 2;
+// (a stream or the sea)
 export const anyStream = (g: TerrainGrid, x0: number, y0: number, x1: number, y1: number): boolean => {
   for (let y = Math.max(0, y0); y < Math.min(g.h, y1); y++)
-    for (let x = Math.max(0, x0); x < Math.min(g.w, x1); x++) if (g.stream[y * g.w + x] === 1) return true;
+    for (let x = Math.max(0, x0); x < Math.min(g.w, x1); x++) if (g.stream[y * g.w + x]! > 0) return true;
   return false;
+};
+// Open sea: sea all around, far enough from any shore, bar or stonework that the pass would draw it as
+// plain deep water. Such a chunk skips the pass and is drawn at the coarser size (the middle of a big sea).
+const OPEN_MARGIN = OPEN_REACH + 1;
+// (a single tile inside a chunk needs a margin of 3: its lowered point lies a tile up and to the left, and
+// from 2 tiles off the shore the sea is as deep a color as it gets)
+const openSea = (g: TerrainGrid, x0: number, y0: number, cw: number, ch: number, margin = OPEN_MARGIN): boolean => {
+  for (let y = Math.max(0, y0 - margin); y < Math.min(g.h, y0 + ch + margin); y++)
+    for (let x = Math.max(0, x0 - margin); x < Math.min(g.w, x0 + cw + margin); x++) {
+      const i = y * g.w + x;
+      if (g.stream[i] !== 2 || g.pins[i] !== 0) return false;
+    }
+  return true;
 };
 
 // Off the map, the edge's own terrain carries on (so a patch at the edge does not fade to the ground there)
@@ -130,8 +164,9 @@ export const changedBox = (a: TerrainGrid, b: TerrainGrid, x0: number, y0: numbe
   return bx0 === Infinity ? null : { x0: bx0, y0: by0, x1: bx1, y1: by1 };
 };
 // How far a changed tile can change the picture around it, in tiles: the terrain blend reaches 3, a
-// stream's blur 2 plus its lowering 1, a pool 1.5 and an inlet's rise 2 (plus its lowering)
-export const INFLUENCE = 4;
+// stream's blur 2 plus its lowering 1, a pool 1.5 and an inlet's rise 2 (plus its lowering), and the
+// sea's openness 3 plus the lowering (which also decides where open sea starts)
+export const INFLUENCE = OPEN_MARGIN;
 
 // The normal distribution's cumulative function (Abramowitz and Stegun 7.1.26, error under 1.5e-7)
 const phi = (x: number): number => {
@@ -161,7 +196,8 @@ const streamNear = (g: TerrainGrid, x0: number, y0: number, cw: number, ch: numb
   anyStream(g, x0 - REACH - 1, y0 - REACH - 1, x0 + cw + REACH, y0 + ch + REACH);
 export const chunkPx = (g: TerrainGrid, cx: number, cy: number): number => {
   const { cw, ch } = chunkSize(g, cx, cy);
-  return streamNear(g, cx * CHUNK, cy * CHUNK, cw, ch) ? STREAM_PX : TERRAIN_PX;
+  const [x0, y0] = [cx * CHUNK, cy * CHUNK];
+  return streamNear(g, x0, y0, cw, ch) && !openSea(g, x0, y0, cw, ch) ? STREAM_PX : TERRAIN_PX;
 };
 
 export const chunkPixels = (g: TerrainGrid, cx: number, cy: number, looks: readonly TerrainLook[], ground: TerrainLook): Uint8ClampedArray<ArrayBuffer> => {
@@ -189,6 +225,16 @@ export const regionPixels = (
   const put = (i: number, r: number, gr: number, b: number) => {
     out[i] = r; out[i + 1] = gr; out[i + 2] = b; out[i + 3] = 255;
   };
+  // open sea: deep water all over, each pixel showing the lowered point up and to the left of it, as the
+  // pass would (its depth is full there, so the point is a whole sink away)
+  if (P === TERRAIN_PX && openSea(g, x0, y0, cw, ch)) {
+    for (let py = 0; py < ph; py++)
+      for (let px = 0; px < pw; px++) {
+        const c = seaColor(1, x0 + (px + 0.5) / P - SINK, y0 + (py + 0.5) / P - SINK);
+        put((py * pw + px) * 4, c[0], c[1], c[2]);
+      }
+    return out;
+  }
 
   // A stream sinks: each pixel shows a lowered point up to half a tile up and to the left of it, so a
   // chunk with a stream near is worked out over one more tile on those sides (M), then the stream pass
@@ -275,7 +321,7 @@ export const regionPixels = (
   const fw = ecw * P, fh = ech * P;
   const sxs = spans(ecw, ex0, STREAM_SIGMA, 2, P), sys = spans(ech, ey0, STREAM_SIGMA, 2, P);
   // the strips of water pinned against stonework near this chunk (0.6 of a tile in from the pinned side)
-  const strips: [number, number, number, number][] = [], dry: [number, number, number, number][] = [], pools: [number, number][] = [], raises: [number, number][] = [];
+  const strips: [number, number, number, number][] = [], bars: [number, number, number, number][] = [], dry: [number, number, number, number][] = [], pools: [number, number][] = [], raises: [number, number][] = [];
   // (gathered from 3 tiles around: a pool reaches 1.5 tiles and an inlet's rise 2)
   for (let y = Math.max(0, ey0 - 3); y < Math.min(g.h, ey0 + ech + 3); y++)
     for (let x = Math.max(0, ex0 - 3); x < Math.min(g.w, ex0 + ecw + 3); x++) {
@@ -286,6 +332,8 @@ export const regionPixels = (
       if (bits & 8) strips.push([x, y + 0.4, x + 1, y + 1]);
       if (bits & 16) pools.push([x, y]);
       if (bits & 32) raises.push([x, y]);
+      if (bits & 64) bars.push([x, y, x, y + 1]);
+      if (bits & 128) bars.push([x, y, x + 1, y]);
       // and the ground on the other side of the stonework stays level: no bank slopes down past a wall
       if (bits & 1) dry.push([x - 1, y, x, y + 1]);
       if (bits & 2) dry.push([x, y - 1, x + 1, y]);
@@ -302,8 +350,33 @@ export const regionPixels = (
       across[r * fw + px] = sum;
     }
   const field = new Float32Array(fw * fh);
+  // Most tiles need none of this: with no water within the blur's reach the field is too low to sink,
+  // and with only water within it (and no stonework or bar near) it is deep right across; either way
+  // the depth comes out the same as worked out in full (0, or 1). 0 dry, 1 deep, 2 worked out.
+  const plainOf = new Uint8Array(ecw * ech);
+  for (let ty = 0; ty < ech; ty++)
+    for (let tx = 0; tx < ecw; tx++) {
+      const gx = ex0 + tx, gy = ey0 + ty;
+      let any = false, all = true, pinned = false;
+      for (let dy = -2; dy <= 2; dy++)
+        for (let dx = -2; dx <= 2; dx++) {
+          const k = waterAt(g, gx + dx, gy + dy) > 0;
+          any ||= k; all &&= k;
+        }
+      for (let dy = -3; dy <= 3 && !pinned; dy++)
+        for (let dx = -3; dx <= 3; dx++) {
+          const x = gx + dx, y = gy + dy;
+          if (x >= 0 && y >= 0 && x < g.w && y < g.h && g.pins[y * g.w + x] !== 0) { pinned = true; break; }
+        }
+      plainOf[ty * ecw + tx] = pinned ? 2 : !any ? 0 : all ? 1 : 2;
+    }
   for (let py = 0; py < fh; py++)
     for (let px = 0; px < fw; px++) {
+      const plain = plainOf[Math.floor(py / P) * ecw + Math.floor(px / P)]!;
+      if (plain < 2) {
+        field[py * fw + px] = plain;
+        continue;
+      }
       let f = 0;
       for (const [yy, oy] of sys[py]!) f += oy * across[(yy - ry0) * fw + px]!;
       const wx = ex0 + (px + 0.5) / P, wy = ey0 + (py + 0.5) / P;
@@ -331,8 +404,57 @@ export const regionPixels = (
         }
         f = Math.max(f, 1.05 * (1 - (d / 1.5) ** 1.5) * shore);
       }
-      field[py * fw + px] = dry.some(([a, b, c, d]) => wx >= a && wx < c && wy >= b && wy < d) && !streamAt(g, Math.floor(wx), Math.floor(wy)) ? -1 : f + wobble;
+      // a bar: land along the edge where a stream meets the sea without a mouth, sloping down to both
+      let cap = Infinity;
+      for (const [x0b, y0b, x1b, y1b] of bars) {
+        const d = Math.hypot(Math.max(x0b - wx, 0, wx - x1b), Math.max(y0b - wy, 0, wy - y1b));
+        if (d < 0.8) cap = Math.min(cap, 0.15 + 1.4 * d);
+      }
+      field[py * fw + px] = dry.some(([a, b, c, d]) => wx >= a && wx < c && wy >= b && wy < d) && !streamAt(g, Math.floor(wx), Math.floor(wy)) ? -1 : Math.min(cap, f + wobble);
     }
+  // The sea's openness (a wide blur of all water) and its share of it (a wide blur of the sea alone), at
+  // OPEN_PER_TILE points per tile over the extended picture; only where the sea is near
+  const seaNear = (() => {
+    for (let y = ey0 - OPEN_REACH; y < ey0 + ech + OPEN_REACH; y++) for (let x = ex0 - OPEN_REACH; x < ex0 + ecw + OPEN_REACH; x++) if (seaAt(g, x, y)) return true;
+    return false;
+  })();
+  const ow = ecw * OPEN_PER_TILE, oh = ech * OPEN_PER_TILE;
+  const openAll = new Float32Array(seaNear ? ow * oh : 0), openSeaShare = new Float32Array(seaNear ? ow * oh : 0);
+  if (seaNear) {
+    const oxs = spans(ecw, ex0, OPEN_SIGMA, OPEN_REACH, OPEN_PER_TILE), oys = spans(ech, ey0, OPEN_SIGMA, OPEN_REACH, OPEN_PER_TILE);
+    const oy0 = ey0 - OPEN_REACH, orows = ech + 2 * OPEN_REACH + 1;
+    const allRows = new Float32Array(orows * ow), seaRows = new Float32Array(orows * ow);
+    for (let r = 0; r < orows; r++)
+      for (let px = 0; px < ow; px++) {
+        let a = 0, sw = 0;
+        for (const [xx, ox] of oxs[px]!) {
+          const k = waterAt(g, xx, oy0 + r);
+          if (k > 0) a += ox;
+          if (k === 2) sw += ox;
+        }
+        allRows[r * ow + px] = a; seaRows[r * ow + px] = sw;
+      }
+    for (let py = 0; py < oh; py++)
+      for (let px = 0; px < ow; px++) {
+        let a = 0, sw = 0;
+        for (const [yy, oyw] of oys[py]!) {
+          a += oyw * allRows[(yy - oy0) * ow + px]!;
+          sw += oyw * seaRows[(yy - oy0) * ow + px]!;
+        }
+        openAll[py * ow + px] = a;
+        openSeaShare[py * ow + px] = a > 1e-4 ? sw / a : 0;
+      }
+  }
+  // bilinear read of one of them at a grid point (clamped to the extended picture)
+  const openRead = (arr: Float32Array, qx: number, qy: number) => {
+    const u = Math.min(ow - 1, Math.max(0, (qx - ex0) * OPEN_PER_TILE - 0.5)), v = Math.min(oh - 1, Math.max(0, (qy - ey0) * OPEN_PER_TILE - 0.5));
+    const i0 = Math.floor(u), j0 = Math.floor(v), i1 = Math.min(ow - 1, i0 + 1), j1 = Math.min(oh - 1, j0 + 1);
+    const fu = u - i0, fv = v - j0;
+    const a = arr[j0 * ow + i0]! + (arr[j0 * ow + i1]! - arr[j0 * ow + i0]!) * fu;
+    const b = arr[j1 * ow + i0]! + (arr[j1 * ow + i1]! - arr[j1 * ow + i0]!) * fu;
+    return a + (b - a) * fv;
+  };
+
   // bilinear reads of the extended picture at a grid point (clamped to it)
   const at = (qx: number, qy: number) => {
     const u = Math.min(epw - 1, Math.max(0, (qx - ex0) * TERRAIN_PX - 0.5)), v = Math.min(eph - 1, Math.max(0, (qy - ey0) * TERRAIN_PX - 0.5));
@@ -390,7 +512,10 @@ export const regionPixels = (
     for (let n = 0; n < 8; n++) {
       const d = depthAt(qx, qy);
       const k = raises.length ? lowering(qx, qy) : 1;
-      qx += (wx - SINK * d * k - qx) * 0.6; qy += (wy - SINK * d * k - qy) * 0.6;
+      const sx = (wx - SINK * d * k - qx) * 0.6, sy = (wy - SINK * d * k - qy) * 0.6;
+      qx += sx; qy += sy;
+      // (settled: on level ground at once, in deep water after a few steps)
+      if (Math.abs(sx) + Math.abs(sy) < 1e-4) break;
     }
     // stonework on the far side of a stream (its west or north edge): the lowered point would lie past
     // the stone, on the level ground behind it, so the water here reaches right up to the stone instead
@@ -439,9 +564,18 @@ export const regionPixels = (
       // the water starts with a clear edge, straight at the shallow color, and darkens only a little
       // toward the middle, so the stream reads as one even color
       const waterColor = (dd: number): [number, number, number] => {
+        const sea = seaNear ? Math.min(1, Math.max(0, openRead(openSeaShare, qx, qy))) : 0;
         const t = (dd - BANK_END) / (1 - BANK_END);
         const dp = Math.min(1, Math.max(0, t - 0.3) / 0.5) * 0.6;
-        return [SHALLOW[0] + (DEEP[0] - SHALLOW[0]) * dp, SHALLOW[1] + (DEEP[1] - SHALLOW[1]) * dp, SHALLOW[2] + (DEEP[2] - SHALLOW[2]) * dp];
+        const own: [number, number, number] = [SHALLOW[0] + (DEEP[0] - SHALLOW[0]) * dp, SHALLOW[1] + (DEEP[1] - SHALLOW[1]) * dp, SHALLOW[2] + (DEEP[2] - SHALLOW[2]) * dp];
+        if (sea <= 0) return own;
+        // the sea's water, and a line of foam right at its shore
+        const sc = seaColor(openRead(openAll, qx, qy), qx, qy);
+        const foam = sea * Math.max(0, 1 - t / 0.55) ** 1.5 * 0.85;
+        return [0, 1, 2].map((n) => {
+          const w = own[n]! + (sc[n]! - own[n]!) * sea;
+          return w + (FOAM[n]! - w) * foam;
+        }) as [number, number, number];
       };
       // across the waterline the two blend over about a pixel, so the edge is crisp but not a staircase
       const EDGE = 0.05;
@@ -464,11 +598,21 @@ export const regionPixels = (
     for (let tx = 0; tx < cw; tx++) {
       const gx = x0 + tx, gy = y0 + ty;
       const wet = anyStream(g, gx - 3, gy - 3, gx + 4, gy + 4);
+      // a tile in open sea (sea all around it, as far as anything can reach) is plain deep water, as in
+      // an open-sea chunk, so it skips the samples
+      const deep = wet && seaNear && openSea(g, gx, gy, 1, 1, 3);
       for (let py = ty * P; py < (ty + 1) * P; py++)
         for (let px = tx * P; px < (tx + 1) * P; px++) {
           const i = (py * pw + px) * 4;
           const wx = x0 + (px + 0.5) / P, wy = y0 + (py + 0.5) / P;
-          if (!wet) {
+          if (deep) {
+            const c = seaColor(1, wx - SINK, wy - SINK);
+            put(i, c[0], c[1], c[2]);
+            kind[py * pw + px] = 2; // water, with no edge to smooth
+            continue;
+          }
+          // (as is a point with no water near it or the point a sink up and to the left: it shows the plain ground)
+          if (!wet || (plainOf[(ty + M) * ecw + tx + M] === 0 && plainOf[(ty + M - 1) * ecw + tx + M - 1] === 0 && plainOf[(ty + M - 1) * ecw + tx + M] === 0 && plainOf[(ty + M) * ecw + tx + M - 1] === 0)) {
             const c = rgbAt(wx, wy);
             put(i, c[0], c[1], c[2]);
             continue;
@@ -481,7 +625,7 @@ export const regionPixels = (
   for (let py = 0; py < ph; py++)
     for (let px = 0; px < pw; px++) {
       const k = kind[py * pw + px]!;
-      if (k < 0) continue;
+      if (k < 0 || k === 2) continue;
       // a neighbor past this picture's edge is sampled on its own, so the edge is found the same way
       // whether this is a whole chunk or a part of one (and across chunk seams)
       const kindAt = (x: number, y: number): number => {
@@ -491,7 +635,7 @@ export const regionPixels = (
         return sample(nx, ny);
       };
       const differs = (x: number, y: number) => {
-        const n = kindAt(x, y);
+        const n = Math.min(1, kindAt(x, y));
         return n >= 0 && n !== k;
       };
       if (!differs(px - 1, py) && !differs(px + 1, py) && !differs(px, py - 1) && !differs(px, py + 1)) continue;

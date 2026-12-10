@@ -18,7 +18,7 @@ import { type HistoryAction, canRedo, canUndo, initialHistory, step } from './hi
 import { type SaveEntry, deleteGame, newGameId, readGame, readIndex, readLast, readSettings, storageWorks, renameGame, writeGame, writeLast, writeSettings } from './saveStore';
 import { type AutosaveMinutes, type Session, cleanName, freeGameName, isDirty, newSession, piecesLeftOut } from './session';
 import { type View, pointFromView, pointToView, sizeInView, toView } from './view';
-import { type Blueprint, type GameWorld, type State, emptyWorld, initialState } from './world';
+import { type Blueprint, type GameWorld, type State, coastWorld, emptyWorld, initialState } from './world';
 import type { World } from './history';
 
 // The splash in index.html is already showing; from here it says what start-up is doing (#54). Anything
@@ -282,10 +282,10 @@ const enter = (game: GameWorld, next: (committed: World) => Session): void => {
 const leave = (): Promise<boolean> =>
   isDirty(session, history.committed) ? menu.askToSave({ name: session.name, neverSaved: session.saved === null, save }) : Promise.resolve(true);
 
-const newGame = async (name: string, w: number, h: number, ground: string): Promise<boolean> => {
+const newGame = async (name: string, w: number, h: number, ground: string, sea = false): Promise<boolean> => {
   if (!(await leave())) return false;
   await splash.busy(`Making ${name}`);
-  enter(emptyWorld(sizeOf(w, h), ground), () => newSession(name, session.autosaveMinutes));
+  enter((sea ? coastWorld : emptyWorld)(sizeOf(w, h), ground), () => newSession(name, session.autosaveMinutes));
   splash.done();
   return true;
 };

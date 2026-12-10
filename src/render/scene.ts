@@ -1,7 +1,7 @@
 // Scene view: State -> Pixi drawing. Owns the Graphics layers, nothing else.
 import { Container, Graphics } from 'pixi.js';
 import { createStanding } from './standing';
-import { type Rotation, footprintOf, getItem, getTileDef, isFlat, isTerrain, getTerrainDef, layerOf, occupiedCells } from '../catalog';
+import { type Rotation, footprintOf, getItem, getTileDef, isFlat, isGroundWater, isTerrain, getTerrainDef, layerOf, occupiedCells } from '../catalog';
 import { brushCells, brushCircle } from '../brush';
 import { ROOF_T, STREAM_DEPTH, WALL_H } from '../config';
 import { type Size, sizeOf, toScreen } from '../geometry';
@@ -226,7 +226,7 @@ export const createScene = (world: Container) => {
   const jointMask = new Graphics();
   jointBox.addChild(jointSunk);
   jointBox.mask = jointMask;
-  // grid lines stop at stream tiles (the canal covers them; its layers are above the grid)
+  // grid lines stop at stream and sea tiles (the canal covers them; its layers are above the grid)
   const streamMask = new Graphics();
   gridLines.setMask({ mask: streamMask, inverse: true });
   gridLines.blendMode = 'multiply'; // the lines darken the ground they cross by a share (see GRID_SHADE)
@@ -238,7 +238,7 @@ export const createScene = (world: Container) => {
     canalDrawn = { tiles: state.tiles, culverts: state.culverts, win };
     [canalSunk, canalMask, canalTop, streamMask, jointSunk, jointMask].forEach((g) => g.clear());
     state.tiles.forEach((t) => {
-      if (t.defId !== 'stream' || !inWindow(win, { x: t.x, y: t.y, w: 1, h: 1 }, 0)) return;
+      if (!isGroundWater(t.defId) || !inWindow(win, { x: t.x, y: t.y, w: 1, h: 1 }, 0)) return;
       // the tile, and the tile as lowered: the water shows a little past a stream's near banks
       poly(streamMask, quad({ x: t.x, y: t.y, w: 1, h: 1 }, 0), 0xffffff, 1);
       poly(streamMask, quad({ x: t.x, y: t.y, w: 1, h: 1 }, -STREAM_DEPTH * 0.8), 0xffffff, 1);

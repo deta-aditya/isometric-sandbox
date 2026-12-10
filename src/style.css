@@ -1208,6 +1208,28 @@ kbd {
   margin-top: 8px;
 }
 
+/* Coastal games: start with a sea (#38) */
+.game-sea {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 13px;
+  color: #cbd5e1;
+  cursor: pointer;
+}
+
+.game-sea[hidden] {
+  display: none;
+}
+
+.game-sea .game-check {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #38bdf8;
+}
+
 .game-buttons {
   display: flex;
   flex-wrap: wrap;

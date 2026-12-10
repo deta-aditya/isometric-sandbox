@@ -1,6 +1,6 @@
 // Pure: turns State into a depth-sorted list of things to draw, with previews merged in.
 import { arrowLook } from '../arrows';
-import { type ArrowPaint, type FenceLook, type GlassLook, floats, getItem, getOpeningDef, getPaint, getObjectDef, getTileDef, getWallStyle, isFlat, isPole, isSmart, isWaterTile, layerOf, occupiedCells } from '../catalog';
+import { type ArrowPaint, type FenceLook, type GlassLook, floats, getItem, getOpeningDef, getPaint, getObjectDef, getTileDef, getWallStyle, isFlat, isGroundWater, isPole, isSmart, isWaterTile, layerOf, occupiedCells } from '../catalog';
 import { CANAL_DEPTH, CUT_WALL_H, STREAM_SINK, TILE_H, TILE_W, WALL_H } from '../config';
 import { depthSort } from '../depthSort';
 import { type Cell, type Edge, type Rect, cellKey, cellsOf, edgeKey, edgeRect } from '../geometry';
@@ -223,7 +223,7 @@ export const buildDrawables = (state: State, win: ScreenWindow | null = null) =>
   const sinkOf = (o: Readonly<{ defId: string; x: number; y: number }>): number => {
     if (!floats(o.defId)) return 0;
     const t = tileAt(state, { x: o.x, y: o.y });
-    return t?.defId === 'canal' ? CANAL_DEPTH : t?.defId === 'stream' ? STREAM_SINK : 0;
+    return t?.defId === 'canal' ? CANAL_DEPTH : isGroundWater(t?.defId) ? STREAM_SINK : 0;
   };
   const roof = isRoofView(state);
   const interior = interiorCells(state.walls, state.size);

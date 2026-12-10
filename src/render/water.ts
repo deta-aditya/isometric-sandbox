@@ -9,10 +9,10 @@
 //
 // Like everything else this works from the turned state: the far banks are always west and north.
 import { Container, Graphics } from 'pixi.js';
-import { getTerrainDef, getTileDef, isTerrain } from '../catalog';
+import { getTerrainDef, getTileDef, isGroundWater, isTerrain } from '../catalog';
 import { CANAL_DEPTH, INLET_RAISE, STREAM_DEPTH } from '../config';
 import type { State } from '../world';
-import { type CulvertShape, canalStreamOf, culvertShape } from '../world';
+import { type CulvertShape, culvertShape, jointOf } from '../world';
 import { type ScreenWindow, inWindow } from './drawables';
 import { type P3, drawBox, poly, quad, shade } from './shapes';
 import type { Rect } from '../geometry';
@@ -43,14 +43,17 @@ const along = (x: number, y: number, side: Side) =>
 
 // Canal outlets and inlets, by the canal cell they open and the side the stream is on, with where their
 // run starts and ends (for the wing walls)
-type Joint = Readonly<{ x: number; y: number; side: Side; kind: 'outlet' | 'inlet'; start: boolean; end: boolean }>;
+// (sea: an outlet into the sea, #38, whose lined tile holds the sea's shallow water)
+type Joint = Readonly<{ x: number; y: number; side: Side; kind: 'outlet' | 'inlet'; sea: boolean; start: boolean; end: boolean }>;
 const sideOf = (from: Readonly<{ x: number; y: number }>, to: Readonly<{ x: number; y: number }>): Side =>
   to.x < from.x ? 'west' : to.x > from.x ? 'east' : to.y < from.y ? 'north' : 'south';
 export const canalJoints = (state: State): readonly Joint[] => {
   const all = state.culverts.flatMap((e) => {
-    if (!e.kind) return [];
-    const cs = canalStreamOf(state, e);
-    return cs ? [{ ...cs.canal, side: sideOf(cs.canal, cs.stream), kind: e.kind }] : [];
+    // (a stream mouth has no stonework: it only opens the bar between a stream and the sea)
+    if (e.kind !== 'outlet' && e.kind !== 'inlet') return [];
+    const cs = jointOf(state, e);
+    const sea = state.tiles.some((t) => t.x === cs?.stream.x && t.y === cs.stream.y && t.defId === 'sea');
+    return cs ? [{ ...cs.canal, side: sideOf(cs.canal, cs.stream), kind: e.kind, sea }] : [];
   });
   const has = (x: number, y: number, side: Side, kind: string) => all.some((j) => j.x === x && j.y === y && j.side === side && j.kind === kind);
   return all.map((j) => {
@@ -60,6 +63,7 @@ export const canalJoints = (state: State): readonly Joint[] => {
   });
 };
 const STREAM_WATER = 0x308398; // the stream's own water color in its middle (terrainField)
+const SEA_WATER = 0x54bec4; // the sea's shallows (terrainField)
 const FOAM = 0xe2eef2;
 
 // The opening: every canal tile at ground level (the mask the sunken layer is seen through)
@@ -152,7 +156,7 @@ const jointLevels = (j: Joint) => {
 const drawLinedWater = (g: Graphics, j: Joint, bank: number) => {
   const L = along(j.x, j.y, j.side);
   const { lined } = jointLevels(j);
-  poly(g, [L(-1, 0, lined), L(0, 0, lined), L(0, 1, lined), L(-1, 1, lined)], STREAM_WATER, 1);
+  poly(g, [L(-1, 0, lined), L(0, 0, lined), L(0, 1, lined), L(-1, 1, lined)], j.sea ? SEA_WATER : STREAM_WATER, 1);
   if (j.start) poly(g, [L(-1, COP), L(0, COP), L(0, COP, lined), L(-1, COP, lined)], shade(bank, 0.6), 1);
 };
 
@@ -299,14 +303,14 @@ const culvertPieces = (state: State, win: ScreenWindow | null): readonly Piece[]
       const q = culvertShape(state, c);
       return q !== null && q.back === p.back && q.cell.x === p.cell.x + ax && q.cell.y === p.cell.y + ay;
     });
-    return [{ ...p, depth: water === 'stream' ? STREAM_DEPTH : CANAL_DEPTH, boxes, joined, top }];
+    return [{ ...p, depth: isGroundWater(water) ? STREAM_DEPTH : CANAL_DEPTH, boxes, joined, top }];
   });
 
 // The two faces of a box that look toward the camera (+y, then +x), each with whether water lies in
 // front of it (then it reaches down to the water) and the shade it takes
 const facesOf = (state: State, p: Piece, w: Wall) => {
   const r = w.r;
-  const wet = (x: number, y: number) => state.tiles.some((t) => t.x === x && t.y === y && (t.defId === 'canal' || t.defId === 'stream'));
+  const wet = (x: number, y: number) => state.tiles.some((t) => t.x === x && t.y === y && (t.defId === 'canal' || isGroundWater(t.defId)));
   const { x, y } = p.cell;
   const y1 = r.y + r.h, x1 = r.x + r.w;
   // a face inside the tile looks onto the piece's own water; one on the tile's edge onto the neighbor
@@ -328,7 +332,7 @@ export const drawCulvertOpening = (g: Graphics, state: State, win: ScreenWindow 
   culvertPieces(state, win).forEach((p) => {
     const L = along(p.cell.x, p.cell.y, p.back);
     const [fx, fy] = L(1.5, 0.5);
-    const front = state.tiles.some((t) => t.x === Math.floor(fx) && t.y === Math.floor(fy) && (t.defId === 'canal' || t.defId === 'stream'));
+    const front = state.tiles.some((t) => t.x === Math.floor(fx) && t.y === Math.floor(fy) && (t.defId === 'canal' || isGroundWater(t.defId)));
     poly(g, [L(0, 0), L(0, 1), L(front ? 2 : 1, 1), L(front ? 2 : 1, 0)], 0xffffff, 1);
   });
 };
@@ -375,7 +379,7 @@ export const drawCulvertTops = (g: Graphics, state: State, win: ScreenWindow | n
 // sets the color around a stream (cards use a lighter grass than the game).
 export const waterLayers = (state: State, ground?: number): Container => {
   const out = new Container();
-  if (state.tiles.some((t) => t.defId === 'stream')) {
+  if (state.tiles.some((t) => isGroundWater(t.defId))) {
     const look = (id: string): TerrainLook | null =>
       id === state.ground && ground !== undefined ? { color: ground } : isTerrain(id) ? getTerrainDef(id) : null;
     const terrain = createTerrainLayer(look);

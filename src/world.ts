@@ -334,6 +334,24 @@ export type GameWorld = Readonly<{
 
 export const emptyWorld = (size: Size, ground = 'grass'): GameWorld => ({ size, objects: [], tiles: [], terrain: [], ground, walls: [], culverts: [], nextId: 1, rotation: 0 });
 
+// A new Coastal game that starts with a sea (#38): sea along the far edge (low y), its shore wandering a
+// little, then a band of wet sand (unless the ground is wet sand already) and, before dune grass, a band
+// of sand. Sand lies under the sea too, so its shore slopes down through damp sand.
+export const coastWorld = (size: Size, ground: string): GameWorld => {
+  const base = Math.max(4, Math.round(size.h / 4));
+  const tiles: Tile[] = [], terrain: TerrainCell[] = [];
+  for (let x = 0; x < size.w; x++) {
+    const sea = Math.min(size.h, base + Math.round(1.4 * Math.sin(x * 0.23) + 0.9 * Math.sin(x * 0.071 + 1.3)));
+    const wet = Math.min(size.h, sea + (ground === 'wet-sand' ? 0 : 2));
+    const sand = ground === 'dune-grass' ? Math.min(size.h, wet + 3 + Math.round(Math.sin(x * 0.17 + 0.6))) : wet;
+    for (let y = 0; y < sand; y++) {
+      if (y < sea) tiles.push({ x, y, defId: 'sea' });
+      terrain.push({ x, y, defId: y >= sea && y < wet ? 'wet-sand' : 'terrain-sand' });
+    }
+  }
+  return { ...emptyWorld(size, ground), tiles, terrain: withoutGround(ground, terrain) };
+};
+
 // An entry equal to the ground says nothing, so it is never stored
 export const withoutGround = <T extends { defId: string }>(ground: string, entries: readonly T[]): readonly T[] =>
   entries.some((t) => t.defId === ground) ? entries.filter((t) => t.defId !== ground) : entries;
@@ -609,13 +627,29 @@ export const bankOf = (s: State, e: Edge): Bank | null => {
 // A culvert edge: a plain culvert on a bank, or a canal outlet or inlet where a canal meets a stream
 export type CulvertEdge = Edge & Readonly<{ kind?: CulvertPiece }>;
 
-// The canal and stream cells on either side of an edge, if it lies between a canal and a stream
-export const canalStreamOf = (s: State, e: Edge): Readonly<{ canal: Cell; stream: Cell }> | null => {
-  const [a, b]: [Cell, Cell] = e.axis === 'x' ? [{ x: e.x, y: e.y - 1 }, { x: e.x, y: e.y }] : [{ x: e.x - 1, y: e.y }, { x: e.x, y: e.y }];
+// The cells on either side of an edge, as the one with tile id one and the one with tile id other, if
+// the edge lies between those two
+const between = (s: State, e: Edge, one: (id: string | undefined) => boolean, other: (id: string | undefined) => boolean) => {
+  const [a, b] = sidesOf(e);
   const [ta, tb] = [tileAt(s, a)?.defId, tileAt(s, b)?.defId];
-  if (ta === 'canal' && tb === 'stream') return { canal: a, stream: b };
-  if (ta === 'stream' && tb === 'canal') return { canal: b, stream: a };
+  if (one(ta) && other(tb)) return [a, b] as const;
+  if (one(tb) && other(ta)) return [b, a] as const;
   return null;
+};
+// The canal and stream cells on either side of an edge, if it lies between a canal and a stream. A canal
+// outlet may also open into the sea (#38): with toSea, a sea cell counts as the stream side.
+export const canalStreamOf = (s: State, e: Edge, toSea = false): Readonly<{ canal: Cell; stream: Cell }> | null => {
+  const pair = between(s, e, (id) => id === 'canal', (id) => id === 'stream' || (toSea && id === 'sea'));
+  return pair && { canal: pair[0], stream: pair[1] };
+};
+// The cells either side of an edge for the piece of that kind: an outlet (canal into a stream or the sea),
+// an inlet (stream into a canal); null where it does not fit
+export const jointOf = (s: State, e: CulvertEdge): Readonly<{ canal: Cell; stream: Cell }> | null =>
+  e.kind === 'outlet' ? canalStreamOf(s, e, true) : e.kind === 'inlet' ? canalStreamOf(s, e) : null;
+// The stream and sea cells on either side of an edge, if it lies between them (where a mouth can go)
+export const streamSeaOf = (s: State, e: Edge): Readonly<{ stream: Cell; sea: Cell }> | null => {
+  const pair = between(s, e, (id) => id === 'stream', (id) => id === 'sea');
+  return pair && { stream: pair[0], sea: pair[1] };
 };
 
 // A plain culvert is a piece of stonework on the water tile behind its edge: a back wall along the edge,
@@ -652,9 +686,11 @@ export const atChannelEnd = (s: State, e: Edge): boolean => {
 };
 
 // Whether a culvert edge of this kind fits here: a plain culvert on a bank at a channel's end, an outlet
-// or inlet between a canal and a stream
+// or inlet between a canal and a stream (an outlet also between a canal and the sea), a stream mouth
+// between a stream and the sea
 export const culvertFits = (s: State, e: CulvertEdge): boolean => {
-  if (e.kind) return canalStreamOf(s, e) !== null;
+  if (e.kind === 'mouth') return streamSeaOf(s, e) !== null;
+  if (e.kind) return jointOf(s, e) !== null;
   const b = bankOf(s, e);
   return b !== null && canPaint(s, b.cell) && atChannelEnd(s, e);
 };
@@ -1231,10 +1267,11 @@ const paint = (s: State, cell: Cell, defId: string): State => {
 
 
 // ===== Lines and boxes of floor (#58) =====
-// Floors, paths and fields can be laid as a shape; water, terrain and everything else cannot.
+// Floors, paths, fields and the sea can be laid as a shape; other water, terrain and the rest cannot.
 export const shapeable = (id: string): boolean => {
   const item = getItem(id);
-  return item.kind === 'tile' && item.group !== 'water';
+  // (the sea is the one water laid in shapes: a coast is long and wide, #38)
+  return item.kind === 'tile' && (item.group !== 'water' || item.id === 'sea');
 };
 
 // The cells a Line or Box drag covers, in view space: a Line runs from the start along whichever

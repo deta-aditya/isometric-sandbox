@@ -32,6 +32,9 @@ export type GroupId =
   | 'tropical'
   | 'wetland'
   | 'coastal'
+  | 'beach'
+  | 'boats'
+  | 'breakwater'
   | 'alpine'
   | 'office'
   | 'canteen'
@@ -94,6 +97,9 @@ export const CATEGORIES: readonly Category[] = [
       { id: 'animals', name: 'Animals' },
       { id: 'crops', name: 'Crops' }, // crop plants to place on their own, on a field or in a garden (#41b)
       { id: 'orchard', name: 'Orchard' },
+      { id: 'beach', name: 'Beach' }, // beach things for a day by the sea (#38)
+      { id: 'boats', name: 'Boats' }, // they float on any water (#38)
+      { id: 'breakwater', name: 'Breakwater' },
       { id: 'woodland', name: 'Woodland' },
       { id: 'desert', name: 'Desert' },
       { id: 'savanna', name: 'Savanna' },
@@ -249,7 +255,8 @@ export type TerrainDef = Base & Readonly<{ kind: 'terrain'; color: number; speck
 // holes in the bank wall and the bank closing in at a V, so the water reads as running under the ground
 // An edge piece on water: a plain culvert on a bank, or (#17c) a canal outlet or inlet on the edge where a
 // canal meets a stream. `piece` is the kind stored on the edge (none for a plain culvert).
-export type CulvertPiece = 'outlet' | 'inlet';
+// (#38) a stream mouth opens a stream into the sea; without one a thin bar of land stays between them
+export type CulvertPiece = 'outlet' | 'inlet' | 'mouth';
 export type CulvertDef = Base & Readonly<{ kind: 'culvert'; piece?: CulvertPiece }>;
 // Paint is a color layer on one side of a wall, over the wall's material. A null color is Plain:
 // it strips the paint so the side shows its material again.
@@ -927,6 +934,7 @@ const courtOutline = (l: number): Mark[] => [
 ];
 // Mini soccer (#34): the same 12 by 6 as the basketball court; its lines are a small pitch's scaled by
 // 3/4 (penalty box 2.5 deep, goal box 1, penalty spot 2, center circle 1.4, corner arcs 0.4)
+const VOLLEY_TAPE = 0x2f6fd8;
 const SK = 0.75;
 const NET = 0xd6d9de;
 const soccerEnd = (bx: number, dir: 1 | -1): Mark[] => {
@@ -987,6 +995,13 @@ const COURTS: readonly ObjectDef[] = [
     rectMark(6 - 3.23, 3 - CL / 2, 6 + 3.23, 3 + CL / 2, ROAD_LINE),
     rectMark(0, 3 - CL / 2, 0.18, 3 + CL / 2, ROAD_LINE),
     rectMark(12 - 0.18, 3 - CL / 2, 12, 3 + CL / 2, ROAD_LINE),
+  ]),
+  // Beach volleyball (#38): 8 by 4 (a real court is 16 by 8 m), its outline and middle line in blue tape so
+  // they show on sand; the Volleyball net stands on the middle line
+  flat('marking', 'courts', 'volleyball-court', 'Volleyball court', 8, 4, [
+    rectMark(0, 0, 8, CL, VOLLEY_TAPE), rectMark(0, 4 - CL, 8, 4, VOLLEY_TAPE),
+    rectMark(0, CL, CL, 4 - CL, VOLLEY_TAPE), rectMark(8 - CL, CL, 8, 4 - CL, VOLLEY_TAPE),
+    rectMark(4 - CL / 2, CL, 4 + CL / 2, 4 - CL, VOLLEY_TAPE),
   ]),
 ];
 
@@ -1430,7 +1445,7 @@ const ITEMS: readonly CatalogItem[] = [
     box(0.4, 0.4, 0.24, 0.22, 0, 3, 0xa8a29e),
     box(0.66, 0.68, 0.24, 0.24, 0, 3, 0x9ca3af),
   ]),
-  obj('waterside', 'rowboat', 'Rowboat', 1, 2, [
+  obj('boats', 'rowboat', 'Rowboat', 1, 2, [
     box(0.28, 0.2, 0.44, 1.6, 0, 7, 0x92400e), // hull
     box(0.34, 0.28, 0.32, 1.44, 4, 3, 0x451a03), // inside
     box(0.28, 0.85, 0.44, 0.12, 7, 2, 0xb45309), // seat
@@ -1630,6 +1645,119 @@ const ITEMS: readonly CatalogItem[] = [
     ...[0.15, 0.45, 0.75].flatMap((x, i) => [0.15, 0.45, 0.75].flatMap((y, j) => [
       box(x, y, 0.08, 0.08, 0, 7 + ((i + j) % 2) * 2, 0x6aa63e), box(x + 0.02, y + 0.02, 0.04, 0.04, 7 + ((i + j) % 2) * 2, 2, 0x9ccc6a),
     ])),
+  ]),
+
+
+  // Beach (#38): things for a day by the sea; sand, wet sand and the shore's plants are in the Coastal tabs
+  obj('beach', 'beach-umbrella', 'Beach umbrella', 1, 1, [
+    box(0.48, 0.48, 0.04, 0.04, 0, 30, 0xe8e4dc), // pole
+    cyl(0.1, 0.1, 0.8, 0.8, 30, 2, 0xf4f1ea), cone(0.1, 0.1, 0.8, 0.8, 32, 8, 0xe0523a), // canopy
+  ]),
+  obj('beach', 'sun-lounger', 'Sun lounger', 1, 2, [
+    ...[[0.27, 0.2], [0.68, 0.2], [0.27, 1.55], [0.68, 1.55]].map(([x, y]) => box(x!, y!, 0.05, 0.05, 0, 5, 0xe8e4dc)),
+    box(0.25, 0.15, 0.5, 1.5, 5, 2, 0x2e8bc0), // the bed
+    // the backrest, raised: slats stepping up toward its head, so it reads as one tilted board
+    ...[0, 1, 2, 3, 4].map((i) => box(0.25, 0.15 + i * 0.07, 0.5, 0.07, 7 + (4 - i) * 2, 2, 0x2e8bc0)),
+  ]),
+  obj('beach', 'beach-towel', 'Beach towel', 1, 2, [
+    ...[0, 1, 2, 3, 4].map((i) => box(0.2, 0.15 + i * 0.34, 0.6, 0.34, 0, 0.6, i % 2 ? 0xf4f1ea : 0xe8733a)),
+  ]),
+  obj('beach', 'sandcastle', 'Sandcastle', 1, 1, [
+    box(0.2, 0.2, 0.6, 0.6, 0, 6, 0xd8c08a),
+    ...[[0.2, 0.2], [0.62, 0.2], [0.2, 0.62], [0.62, 0.62]].map(([x, y]) => cyl(x!, y!, 0.18, 0.18, 6, 8, 0xe0ca94)), // towers
+    box(0.38, 0.38, 0.24, 0.24, 6, 12, 0xd4bc84), // the keep
+    box(0.49, 0.49, 0.02, 0.02, 18, 7, 0x8a6a4a), box(0.51, 0.49, 0.1, 0.02, 21, 4, 0xd8322a), // a flag
+  ]),
+  obj('beach', 'lifeguard-tower', 'Lifeguard tower', 1, 1, [
+    ...[[0.2, 0.2], [0.74, 0.2], [0.2, 0.74], [0.74, 0.74]].map(([x, y]) => box(x!, y!, 0.06, 0.06, 0, 28, 0xf4f1ea)),
+    box(0.15, 0.15, 0.7, 0.7, 28, 2, 0xd8322a), // the platform
+    box(0.3, 0.35, 0.4, 0.35, 30, 3, 0xf4f1ea), box(0.3, 0.25, 0.4, 0.1, 30, 12, 0xf4f1ea), // the chair
+    box(0.48, 0.72, 0.04, 0.04, 30, 16, 0xe8e4dc), box(0.2, 0.45, 0.6, 0.5, 46, 2, 0xd8322a), // a shade over it
+    box(0.86, 0.38, 0.04, 0.04, 0, 28, 0xf4f1ea), box(0.86, 0.58, 0.04, 0.04, 0, 28, 0xf4f1ea), // the ladder
+    ...[6, 12, 18, 24].map((z) => box(0.86, 0.42, 0.04, 0.16, z, 1, 0xf4f1ea)),
+  ]),
+  obj('beach', 'volleyball-net', 'Volleyball net', 2, 4, [
+    box(0.95, 0.05, 0.1, 0.1, 0, 22, 0xe8e4dc), box(0.95, 3.85, 0.1, 0.1, 0, 22, 0xe8e4dc), // posts
+    box(0.98, 0.15, 0.04, 3.7, 13, 7, 0x4a5058), box(0.98, 0.15, 0.04, 3.7, 20, 1.2, 0xf4f4f0), // the net and its tape
+  ]),
+  obj('beach', 'surfboard', 'Surfboard', 1, 1, [
+    box(0.42, 0.46, 0.16, 0.08, 0, 10, 0x38a8d8), box(0.42, 0.46, 0.16, 0.08, 10, 2, 0xf4f1ea),
+    box(0.42, 0.46, 0.16, 0.08, 12, 14, 0x38a8d8), box(0.45, 0.46, 0.1, 0.08, 26, 3, 0x38a8d8), // stuck upright in the sand
+  ]),
+  obj('beach', 'beach-ball', 'Beach ball', 1, 1, [
+    cyl(0.43, 0.43, 0.14, 0.14, 0, 2, 0xf4f1ea), cyl(0.4, 0.4, 0.2, 0.2, 2, 3, 0xe0523a),
+    cyl(0.4, 0.4, 0.2, 0.2, 5, 3, 0xf2c230), cyl(0.43, 0.43, 0.14, 0.14, 8, 2, 0x2f6fd8),
+  ]),
+  obj('beach', 'buoy', 'Buoy', 1, 1, [
+    cyl(0.36, 0.36, 0.28, 0.28, 0, 8, 0xe0523a), cyl(0.38, 0.38, 0.24, 0.24, 8, 3, 0xf4f1ea), // floats on the sea
+    cone(0.41, 0.41, 0.18, 0.18, 11, 9, 0xe0523a), box(0.48, 0.48, 0.04, 0.04, 20, 3, 0xf2c230),
+  ]),
+
+  // Boats (#38): they float on canals, streams and the sea, and sit on the ground on land
+  obj('boats', 'swan-boat', 'Swan boat', 1, 2, [
+    box(0.4, 0.15, 0.2, 0.1, 5, 5, 0xf4f1ea), // tail
+    box(0.22, 0.25, 0.56, 1.4, 0, 7, 0xf4f1ea), // hull
+    box(0.16, 0.6, 0.06, 0.7, 4, 6, 0xe8e4dc), box(0.78, 0.6, 0.06, 0.7, 4, 6, 0xe8e4dc), // wings
+    box(0.3, 0.5, 0.4, 0.6, 7, 2, 0x2f6fd8), // the seat
+    box(0.44, 1.62, 0.12, 0.12, 7, 14, 0xf4f1ea), box(0.44, 1.74, 0.12, 0.16, 21, 6, 0xf4f1ea), // neck, head
+    box(0.46, 1.9, 0.08, 0.06, 22, 2, 0xf08a24), // beak
+  ]),
+  obj('boats', 'pedal-boat', 'Pedal boat', 1, 2, [
+    box(0.2, 0.2, 0.18, 1.6, 0, 4, 0xf2c230), box(0.62, 0.2, 0.18, 1.6, 0, 4, 0xf2c230), // pontoons
+    box(0.2, 0.3, 0.6, 1.3, 4, 2, 0xf4f1ea), // deck
+    box(0.28, 0.8, 0.44, 0.25, 6, 3, 0x2f6fd8), box(0.28, 0.7, 0.44, 0.1, 6, 8, 0x2f6fd8), // seat
+  ]),
+  obj('boats', 'banana-boat', 'Banana boat', 1, 3, [
+    box(0.36, 0.2, 0.28, 2.5, 0, 6, 0xf2c230), box(0.4, 2.7, 0.2, 0.15, 1, 5, 0xf2c230), box(0.42, 2.85, 0.1, 0.1, 3, 6, 0xf2c230), // the tube and its nose
+    box(0.2, 0.6, 0.16, 1.6, 0, 4, 0xe8b820), box(0.64, 0.6, 0.16, 1.6, 0, 4, 0xe8b820), // side tubes
+    ...[0.5, 1.0, 1.5, 2.0].map((y) => box(0.38, y, 0.24, 0.12, 6, 1.5, 0x2f6fd8)), // seats
+  ]),
+  obj('boats', 'kayak', 'Kayak', 1, 2, [
+    box(0.44, 0.05, 0.12, 0.1, 0, 3, 0xd8322a), box(0.4, 0.15, 0.2, 0.25, 0, 3.5, 0xd8322a),
+    box(0.36, 0.4, 0.28, 1.2, 0, 4, 0xd8322a), box(0.4, 1.6, 0.2, 0.25, 0, 3.5, 0xd8322a), box(0.44, 1.85, 0.12, 0.1, 0, 3, 0xd8322a),
+    box(0.41, 0.85, 0.18, 0.3, 4, 1, 0x2a2a30), // cockpit
+    box(0.12, 1.0, 0.76, 0.03, 5, 0.8, 0x4a4a50), box(0.04, 0.96, 0.08, 0.11, 5, 0.8, 0xf2c230), box(0.88, 0.96, 0.08, 0.11, 5, 0.8, 0xf2c230), // paddle
+  ]),
+  obj('boats', 'canoe', 'Canoe', 1, 3, [
+    box(0.36, 0.15, 0.28, 0.25, 0, 6, 0x3e7a4a), box(0.36, 2.6, 0.28, 0.25, 0, 6, 0x3e7a4a), // ends
+    box(0.32, 0.4, 0.05, 2.2, 0, 6, 0x3e7a4a), box(0.63, 0.4, 0.05, 2.2, 0, 6, 0x3e7a4a), box(0.37, 0.4, 0.26, 2.2, 0, 2, 0x8a6a4a), // sides, floor
+    box(0.37, 1.0, 0.26, 0.08, 3, 1, 0xb89060), box(0.37, 2.0, 0.26, 0.08, 3, 1, 0xb89060), // seats
+  ]),
+  obj('boats', 'sailboat', 'Sailboat', 1, 2, [
+    box(0.25, 0.2, 0.5, 1.6, 0, 6, 0xf4f1ea), // hull
+    box(0.48, 0.9, 0.04, 0.04, 6, 50, 0x8a8478), // mast
+    box(0.49, 0.94, 0.02, 0.62, 6, 2, 0x8a8478), // boom
+    ...Array.from({ length: 12 }, (_, i) => box(0.49, 0.94, 0.02, 0.62 - i * 0.05, 8 + i * 3.5, 3.5, 0xf8f6f0)), // the sail
+  ]),
+  obj('boats', 'jet-ski', 'Jet ski', 1, 2, [
+    box(0.32, 0.25, 0.36, 1.3, 0, 6, 0x2f6fd8), box(0.36, 1.55, 0.28, 0.2, 0, 4, 0xf4f1ea), // hull, nose
+    box(0.38, 0.4, 0.24, 0.55, 6, 3, 0x2a2a30), // seat
+    box(0.42, 0.95, 0.16, 0.15, 6, 7, 0xf4f1ea), box(0.3, 1.0, 0.4, 0.04, 13, 1.5, 0x2a2a30), // handlebars
+  ]),
+  obj('boats', 'paddle-board', 'Paddle board', 1, 2, [
+    box(0.36, 0.1, 0.28, 0.85, 0, 1.5, 0x38c0b8), box(0.36, 0.95, 0.28, 0.1, 0, 1.5, 0xf4f1ea), box(0.36, 1.05, 0.28, 0.85, 0, 1.5, 0x38c0b8),
+    box(0.48, 0.4, 0.04, 1.0, 1.5, 0.6, 0x2a2a30), box(0.45, 1.4, 0.1, 0.18, 1.5, 0.6, 0x2a2a30), // paddle lying on it
+  ]),
+
+  // Breakwater (#38): stone and concrete to break the waves; in the sea they stand up to their middles
+  obj('breakwater', 'tetrapods', 'Tetrapods', 1, 1, [
+    // three concrete tetrapods: a squat body with four stubby legs, one of them pointing up
+    ...([[0.28, 0.3], [0.7, 0.34], [0.5, 0.72]] as const).flatMap(([cx, cy]) => [
+      box(cx - 0.07, cy - 0.07, 0.14, 0.14, 0, 9, 0xb8b4aa), box(cx - 0.045, cy - 0.045, 0.09, 0.09, 9, 7, 0xc8c4ba),
+      box(cx - 0.17, cy - 0.04, 0.1, 0.08, 0, 5, 0xa8a49a), box(cx + 0.07, cy - 0.04, 0.1, 0.08, 0, 5, 0xa8a49a),
+      box(cx - 0.04, cy + 0.07, 0.08, 0.1, 0, 5, 0xa8a49a),
+    ]),
+  ]),
+  obj('breakwater', 'armour-rocks', 'Armour rocks', 1, 1, [
+    ...dome(0.28, 0.3, 0.2, 0, 22, 0x6e6a64, 0x8a867e), ...dome(0.7, 0.66, 0.22, 0, 26, 0x66625c, 0x847f78), ...dome(0.72, 0.22, 0.14, 0, 16, 0x76726a, 0x908b82),
+  ]),
+  obj('breakwater', 'groyne', 'Wooden groyne', 1, 1, [
+    // a row of timber posts and planks across the tile, so groynes side by side join into one long line
+    box(0, 0.46, 0.2, 0.08, 0, 22, 0x7a6248), box(0.2, 0.44, 0.1, 0.12, 0, 30, 0x5e4a36), box(0.3, 0.46, 0.4, 0.08, 0, 22, 0x7a6248),
+    box(0.7, 0.44, 0.1, 0.12, 0, 30, 0x5e4a36), box(0.8, 0.46, 0.2, 0.08, 0, 22, 0x7a6248),
+  ]),
+  obj('breakwater', 'seawall', 'Seawall', 1, 1, [
+    box(0, 0.25, 1, 0.5, 0, 26, 0xa8a49a), box(0, 0.2, 1, 0.6, 26, 3, 0xc0bcb2), // joins along its length like the groyne
   ]),
 
   // Animals (#41): farm animals to place one by one, each facing +x. A body is cut into pieces where
@@ -2945,11 +3073,14 @@ const ITEMS: readonly CatalogItem[] = [
   { kind: 'tile', group: 'paths', id: 'rusty-steel', name: 'Rusty steel', color: 0xa5521c },
   { kind: 'tile', group: 'water', id: 'canal', name: 'Canal', color: 0x2f7fb8, bank: 0xa8a29e },
   { kind: 'tile', group: 'water', id: 'stream', name: 'Stream', color: 0x3b93a8, bank: 0xc8b07a },
+  // the sea (#38): open water painted like the stream, shallow turquoise near the shore and deep further out
+  { kind: 'tile', group: 'water', id: 'sea', name: 'Sea', color: 0x2a6fa0, bank: 0xd8c89a },
   // Fields (#41): each crop as two tiles, rows along x (in the tray) and along y
   ...fieldTiles,
   { kind: 'culvert', group: 'waterside', id: 'culvert', name: 'Culvert' },
   { kind: 'culvert', group: 'waterside', id: 'canal-outlet', name: 'Canal outlet', piece: 'outlet' },
   { kind: 'culvert', group: 'waterside', id: 'canal-inlet', name: 'Canal inlet', piece: 'inlet' },
+  { kind: 'culvert', group: 'waterside', id: 'stream-mouth', name: 'Stream mouth', piece: 'mouth' },
 
   // Building: walls
   { kind: 'wall', group: 'walls', id: 'plaster', name: 'Plaster wall', color: 0xe7e5e4, floor: 'wood-floor' },
@@ -3013,6 +3144,8 @@ const ITEMS: readonly CatalogItem[] = [
     rope: { z: 17, sag: 7, color: 0xf5f0e1 },
   }),
   fence('low-wall', 'Low brick wall', 0xb4532a, { height: 10, post: null, rails: [], pickets: 0, panel: { alpha: 1, thick: 0.16 } }),
+  // (#38) a sand fence on the dunes: weathered slats on wire, low and open
+  fence('dune-fence', 'Dune fence', 0xc2a578, { height: 15, post: 0x7a6a52, rails: [4, 12], pickets: 6, panel: null }),
 
   // Building: doors
   opening('doors', 'wooden-door', 'Wooden door', 0.25, 0.75, 0, 38, WOOD),
@@ -3275,10 +3408,18 @@ export const getTileDef = (id: string) => getOfKind('tile', id);
 export const getTerrainDef = (id: string) => getOfKind('terrain', id);
 export const isTerrain = (id: string): boolean => BY_ID.get(id)?.kind === 'terrain';
 export const isWaterTile = (id: string): boolean => getTileDef(id).bank !== undefined;
+// Water that sinks into the ground picture (terrainField.ts) instead of a stone-walled box like the canal:
+// the stream, and the sea (#38), which is drawn the same way and joins a stream where a mouth opens it
+export const isGroundWater = (id: string | undefined): boolean => id === 'stream' || id === 'sea';
 
 // Things that float sit down at the water's surface when they are on water (#17); on land they stand
 // on the ground as before. The footbridge spans at ground level, so it does not float.
-const FLOATING: ReadonlySet<string> = new Set(['lily-pads', 'reeds', 'stepping-stones', 'rowboat', 'duck', 'white-duck', 'yellow-duck']);
+const FLOATING: ReadonlySet<string> = new Set([
+  'lily-pads', 'reeds', 'stepping-stones', 'rowboat', 'duck', 'white-duck', 'yellow-duck',
+  // (#38) boats, the buoy, and breakwaters, which stand in the water up to their middles
+  'swan-boat', 'pedal-boat', 'banana-boat', 'kayak', 'canoe', 'sailboat', 'jet-ski', 'paddle-board', 'buoy',
+  'tetrapods', 'armour-rocks', 'groyne', 'seawall',
+]);
 export const floats = (id: string): boolean => FLOATING.has(id);
 export const getWallStyle = (id: string) => getOfKind('wall', id);
 export const getPaint = (id: string) => getOfKind('paint', id);
@@ -3466,4 +3607,5 @@ export const partsOf = (def: ObjectDef, r: Rotation, afloat = false): readonly P
 };
 
 // The catalog item for a culvert edge by its stored kind
-export const culvertItemOf = (piece: CulvertPiece | undefined): string => (piece === 'outlet' ? 'canal-outlet' : piece === 'inlet' ? 'canal-inlet' : 'culvert');
+export const culvertItemOf = (piece: CulvertPiece | undefined): string =>
+  piece === 'outlet' ? 'canal-outlet' : piece === 'inlet' ? 'canal-inlet' : piece === 'mouth' ? 'stream-mouth' : 'culvert';

@@ -8,7 +8,7 @@ import { AUTOSAVE_CHOICES, type AutosaveMinutes, NAME_MAX, type Session, chipSta
 export type MenuActions = Readonly<{
   save: () => 'ok' | 'full';
   saveAs: (name: string) => 'ok' | 'full';
-  newGame: (name: string, w: number, h: number, ground: string) => Promise<boolean>; // true once the new game has started
+  newGame: (name: string, w: number, h: number, ground: string, sea: boolean) => Promise<boolean>; // true once the new game has started
   load: (id: number) => Promise<boolean>;
   rename: (id: number, name: string) => void;
   remove: (id: number) => void;
@@ -355,7 +355,14 @@ export const createGameMenu = (actions: MenuActions) => {
     const showBiome = (id: string): void => {
       biome.value = id;
       swatchOf.forEach((b, key) => (b.hidden = getTerrainDef(key).group !== id));
+      seaField.hidden = id !== 'terrain-coastal';
     };
+    // Coastal games may start with a sea along the far edge (#38)
+    const seaBox = el('input', 'game-check');
+    seaBox.type = 'checkbox';
+    seaBox.checked = true;
+    const seaField = el('label', 'game-sea');
+    seaField.append(seaBox, textEl('span', '', 'Start with a sea'));
     // a new biome picks its first ground, so the name and the outlined swatch always match what is shown
     biome.addEventListener('change', () => {
       showBiome(biome.value);
@@ -388,7 +395,7 @@ export const createGameMenu = (actions: MenuActions) => {
     const groundField = el('div', 'game-ground');
     const groundHead = el('div', 'game-line');
     groundHead.append(textEl('span', 'game-field-label game-line-label', 'Ground'), biome, groundName);
-    groundField.append(groundHead, swatches);
+    groundField.append(groundHead, swatches, seaField);
     const error = textEl('div', 'game-error', GRID_ERROR);
     error.hidden = true;
 
@@ -409,7 +416,7 @@ export const createGameMenu = (actions: MenuActions) => {
       update();
       if (busy || w === null || h === null || !info) return;
       busy = true;
-      const started = await actions.newGame(cleanName(name.value, info.suggestedName), w, h, ground);
+      const started = await actions.newGame(cleanName(name.value, info.suggestedName), w, h, ground, !seaField.hidden && seaBox.checked);
       busy = false;
       if (started) newGameLayer?.close();
     };

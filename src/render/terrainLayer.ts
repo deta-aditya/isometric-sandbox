@@ -11,18 +11,35 @@
 import { Container, Matrix, Sprite, Texture } from 'pixi.js';
 import { TILE_H, TILE_W } from '../config';
 import type { Size } from '../geometry';
-import { type State, canalStreamOf, culvertShape } from '../world';
+import { isGroundWater } from '../catalog';
+import { type State, culvertShape, jointOf } from '../world';
 import { type ScreenWindow, inWindow } from './drawables';
 import { CHUNK, GROUND_KIND, REACH, type StreamPin, type TerrainGrid, type TerrainLook, anyStream, anyTerrain, chunkPixels, chunkPx, changedBox, INFLUENCE, regionPixels, chunkSize, terrainGrid } from './terrainField';
+
+// Where a stream meets the sea with no stream mouth on the edge between them, a bar of land stays (#38):
+// marked on the tile east or south of the edge
+const bars = (state: State): readonly StreamPin[] => {
+  const at = new Map(state.tiles.map((t) => [`${t.x},${t.y}`, t.defId]));
+  const mouth = new Set(state.culverts.filter((c) => c.kind === 'mouth').map((c) => `${c.axis},${c.x},${c.y}`));
+  const pair = (a: string | undefined, b: string | undefined) => (a === 'stream' && b === 'sea') || (a === 'sea' && b === 'stream');
+  return state.tiles.flatMap((t): StreamPin[] => {
+    if (!isGroundWater(t.defId)) return [];
+    const out: StreamPin[] = [];
+    if (pair(t.defId, at.get(`${t.x - 1},${t.y}`)) && !mouth.has(`y,${t.x},${t.y}`)) out.push({ x: t.x, y: t.y, side: 'bar-west' });
+    if (pair(t.defId, at.get(`${t.x},${t.y - 1}`)) && !mouth.has(`x,${t.x},${t.y}`)) out.push({ x: t.x, y: t.y, side: 'bar-north' });
+    return out;
+  });
+};
 
 // The stream sides with stonework on them: plain culverts on a stream bank, canal outlets and inlets
 const streamPins = (state: State): readonly StreamPin[] =>
   state.culverts.flatMap((e): StreamPin[] => {
+    if (e.kind === 'mouth') return [];
     if (e.kind) {
       // a canal outlet or inlet: its stream tile is lined with stone, so the water lies flat against the
       // joint and against each wall (a wall stands where the next tile along is not part of the run), and
       // an inlet's raised water draws the stream up toward it
-      const cs = canalStreamOf(state, e);
+      const cs = jointOf(state, e);
       if (!cs) return [];
       const { stream: st, canal: c } = cs;
       const back: StreamPin['side'] = c.x < st.x ? 'west' : c.x > st.x ? 'east' : c.y < st.y ? 'north' : 'south';
@@ -30,7 +47,7 @@ const streamPins = (state: State): readonly StreamPin[] =>
       const inRun = (dx: number, dy: number) =>
         state.culverts.some((o) => {
           if (o.kind !== e.kind) return false;
-          const q = canalStreamOf(state, o);
+          const q = jointOf(state, o);
           return q !== null && q.stream.x === st.x + dx && q.stream.y === st.y + dy && q.canal.x === c.x + dx && q.canal.y === c.y + dy;
         });
       const sides: StreamPin['side'][] = [back, 'pool'];
@@ -41,7 +58,7 @@ const streamPins = (state: State): readonly StreamPin[] =>
     }
     // a culvert piece on a stream: the water lies flat against its back wall and its side walls
     const p = culvertShape(state, e);
-    if (!p || !state.tiles.some((t) => t.x === p.cell.x && t.y === p.cell.y && t.defId === 'stream')) return [];
+    if (!p || !state.tiles.some((t) => t.x === p.cell.x && t.y === p.cell.y && isGroundWater(t.defId))) return [];
     const across = p.back === 'north' || p.back === 'south';
     const sides: StreamPin['side'][] = [p.back, 'pool'];
     if (p.before) sides.push(across ? 'west' : 'north');
@@ -141,8 +158,8 @@ export const createTerrainLayer = (lookOf: (defId: string) => TerrainLook | null
       if (from && (from.size !== state.size || from.ground !== state.ground)) [...chunks.keys()].forEach(drop);
       from = { terrain: state.terrain, tiles: state.tiles, culverts: state.culverts, size: state.size, ground: state.ground };
       ground = lookOf(state.ground) ?? { color: 0 };
-      // streams are drawn in the ground picture too (they sink into it, see terrainField.ts)
-      grid = terrainGrid(state.terrain, state.size.w, state.size.h, kindOf, state.tiles.filter((t) => t.defId === 'stream'), streamPins(state));
+      // streams and the sea are drawn in the ground picture too (they sink into it, see terrainField.ts)
+      grid = terrainGrid(state.terrain, state.size.w, state.size.h, kindOf, state.tiles.filter((t) => isGroundWater(t.defId)), [...streamPins(state), ...bars(state)]);
     }
     const g = grid!;
     for (let cy = 0; cy * CHUNK < g.h; cy++)
