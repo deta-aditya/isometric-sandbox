@@ -8,12 +8,31 @@ Each entry has the date it was logged and the todo numbers it covers, so it can 
 
 ## Waiting to be logged
 
-Finished, not yet confirmed by Deta:
-- #41 Farm kit: paint fields of 9 crops like water with rows you turn with R, farm props, orchard trees, and 12 animals; ducks swim on water and stand on land (2026-12-09)
-- #41b Crops: a new Scenery tab of crop plants to place anywhere, on a field or not: corn stalks, wheat sheaves, cabbages, pumpkins, tomatoes, a strawberry bed, a berry bush and rice seedlings (2026-12-09)
-- #58 Line and Box: lay floors, paths and fields as a straight run or a filled rectangle in one drag, picked in the tool chip or with T; walls pick Line or Square in the tool chip too (2026-12-09)
+Finished, not yet confirmed by Deta: nothing right now.
 
 ## Log
+
+### 2026-12-10: Farms, animals, crops, and laying floors in one drag
+
+**Fields** (#41)
+- A new Fields tab in Flooring: Plowed field, Sprouting field, Wheat, Corn, Vegetables, Rice paddy, Sunflower field, Lavender field and Tea. Paint them like water.
+- Rows run straight across a whole field, and R turns them for the next strokes. Turning the camera never changes them.
+- Each field gets a low earth bank where it ends, raised banks round a rice paddy, and a thin furrow where two fields meet.
+
+**Farm and animals** (#41)
+- Farm: silo, chicken coop, tractor, water trough, hay bales and scarecrow. Build barns and greenhouses with walls and doors, and fence a run with the fences you already have.
+- Orchard: apple tree, orange tree and vine trellis.
+- Animals: chickens, ducks and cows in three colors each, plus a pig, a sheep and a goat.
+- A duck swims on canals and streams and stands on its legs on land, at the same size. The duck from Waterside now lives in Animals.
+
+**Crops** (#41b)
+- A Crops tab in Scenery: corn stalks, wheat sheaves, cabbages, a pumpkin patch, tomato plants, a strawberry bed, a berry bush and rice seedlings.
+- Place them on any field, or anywhere else for a vegetable garden.
+
+**Laying floors** (#58)
+- Floors, paths and fields can be laid as a Line (a straight run) or a Box (a filled rectangle) in one drag. Pick Brush, Line or Box in the tool chip, or press T.
+- While you drag, the shape and its size show before anything is laid, and the whole shape is one undo step.
+- Walls pick Line or Square in the tool chip too, instead of on their item cards. M still switches them.
 
 ### 2026-12-07: A faster game, a splash screen, an About popup and road updates
 
