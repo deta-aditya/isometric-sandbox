@@ -64,11 +64,18 @@ assert.ok(!isWater(at(shut, bx, by)), `a bar of land at the stream's end: ${at(s
 assert.ok(isWater(at(open, bx, by)), `open water through a mouth: ${at(open, bx, by)}`);
 ok('without a mouth a bar of land keeps a stream from the sea; with one the water runs through');
 
-// the sea is turquoise in the shallows and deep blue further out, with foam along the shore
-const shallow = at(open, 2.5 + 0.7, 5.2 + 0.7), deep = at(open, 2.5 + 0.7, 1 + 0.7);
-assert.ok(isWater(shallow) && isWater(deep));
+// the shore is a beach: walking down one column from the land (y 6 up) into the sea, the sand turns damp,
+// then clear shallow water, turquoise, and deep blue, over two tiles or more of the screen; this side's
+// slope faces away from the camera, so it shows at its shortest
+const column = Array.from({ length: 6 * STREAM_PX }, (_, i) => at(open, 3.2, 7 - i / STREAM_PX));
+const firstWater = column.findIndex(isWater), deepFrom = column.findIndex((c, i) => i > firstWater && c[1]! < 104);
+const sandEnds = column.findIndex((c) => c[0]! < 200);
+assert.ok(sandEnds > 0 && firstWater > sandEnds && deepFrom > firstWater, `${sandEnds} ${firstWater} ${deepFrom}`);
+const span = (deepFrom - sandEnds) / STREAM_PX;
+assert.ok(span >= 1.6, `the beach runs ${span} tiles from dry sand to deep water`);
+const shallow = column[firstWater + 6]!, deep = column[deepFrom + 8]!;
 assert.ok(shallow[1]! > deep[1]! + 30, `shallows ${shallow} lighter and greener than deep water ${deep}`);
-ok(`the sea runs from turquoise shallows (${shallow}) to deep blue (${deep})`);
+ok(`the sea's shore is a beach: ${span.toFixed(2)} tiles on screen from dry sand to deep water, even on its short side, with turquoise shallows (${shallow})`);
 
 // ===== Open sea =====
 // a chunk with sea all around is drawn plainly at the coarse size, in the colors the full pass gives

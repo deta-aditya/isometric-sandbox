@@ -37,19 +37,47 @@ const SINK = STREAM_DEPTH / TILE_H;
 const BANK_END = 0.72; // depth where the slope gives way to water
 const EARTH = [126, 98, 66] as const, WET = [96, 80, 58] as const, PEBBLE = [138, 128, 114] as const;
 const SHALLOW = [59, 147, 168] as const, DEEP = [40, 120, 140] as const;
-// The sea (#38) is drawn by the same pass: it sinks like a stream, but its water is turquoise in the
-// shallows along the shore and deep blue further out (by how open the water is around: a wider blur of
-// all water), with a thin line of foam where it meets the shore. Where a stream runs into the sea the
-// colors blend; without a stream mouth a thin bar of sand stays between them.
+// The sea (#38) is drawn by the same pass, but its shore is a beach rather than a bank: it slopes down
+// gently over two tiles or so, by how far a point is from the shore (worked out from how open the water
+// is around: a wider blur of all water). Damp sand runs a little way in, then clear shallow water where
+// the sand still shows through, turning turquoise and then deep blue further out, with a thin line of
+// foam at the water's edge. Where a stream runs into the sea the two blend; without a stream mouth a
+// thin bar of sand stays between them.
 const SEA_SHALLOW = [84, 190, 196] as const, SEA_DEEP = [32, 92, 148] as const, FOAM = [234, 242, 238] as const;
 const OPEN_SIGMA = 0.95;
 const OPEN_REACH = 3; // tiles (over 3 sigma)
 const OPEN_PER_TILE = 4; // the openness is smooth, so it is worked out at 4 points per tile and read between them
-// How deep the sea's color is at an openness (1: all water around), with a slow drift so the deep water
-// is not one flat color. Fixed per place, so it matches across chunks and picture sizes.
-const seaColor = (open: number, qx: number, qy: number): [number, number, number] => {
+// How far a point is from the shore, in tiles (below 0 on land), from the openness there: across a
+// straight shore the openness is the normal curve's share up to that distance, so this inverts it
+// (Acklam's approximation of the inverse). Good to about 2.5 tiles, past which the beach is over anyway.
+const shoreDist = (open: number): number => {
+  const p = Math.min(1 - 1e-6, Math.max(1e-6, open));
+  const lo = p < 0.5;
+  const pp = lo ? p : 1 - p;
+  const q = Math.sqrt(-2 * Math.log(pp));
+  const z = (((((-7.784894002430293e-3 * q - 0.3223964580411365) * q - 2.400758277161838) * q - 2.549732539343734) * q + 4.374664141464968) * q + 2.938163982698783) /
+    ((((7.784695709041462e-3 * q + 0.3224671290700398) * q + 2.445134137142996) * q + 3.754408661907416) * q + 1);
+  return OPEN_SIGMA * (lo ? z : -z); // (the formula gives the lower tail, below 0)
+};
+// The beach's depth at a distance from the shore: damp sand sloping in from just past the tiles' edge,
+// the water's edge most of a tile in, full depth two and a half tiles in
+const BEACH_TOP = -0.2, BEACH_WATER = 0.7, BEACH_FULL = 2.5;
+const beachDepth = (dist: number): number => {
+  if (dist <= BEACH_TOP) return 0;
+  if (dist < BEACH_WATER) {
+    const t = (dist - BEACH_TOP) / (BEACH_WATER - BEACH_TOP);
+    return BANK_END * t * (2 - t);
+  }
+  const t = Math.min(1, (dist - BEACH_WATER) / (BEACH_FULL - BEACH_WATER));
+  return BANK_END + (1 - BANK_END) * t * (2 - t);
+};
+// How deep the sea's color is at a distance from the shore (turquoise near it, deep blue from two and a
+// half tiles out), with a slow drift so the deep water is not one flat color. Fixed per place, so it matches across
+// chunks and picture sizes.
+const OPEN_DEEP = 3; // a distance past which the sea is as deep a color as it gets
+const seaColor = (dist: number, qx: number, qy: number): [number, number, number] => {
   const n = valueNoise(qx * 0.21 + 17.3, qy * 0.21 + 5.1) - 0.5;
-  const t0 = Math.max(0, Math.min(1, (open - 0.55) / 0.4));
+  const t0 = Math.max(0, Math.min(1, (dist - 0.6) / 1.8));
   const t = Math.max(0, Math.min(1, t0 * t0 * (3 - 2 * t0) + n * 0.3));
   const k = 1 + (valueNoise(qx * 0.9 + 3.7, qy * 0.9 + 11.2) - 0.5) * 0.06;
   return [(SEA_SHALLOW[0] + (SEA_DEEP[0] - SEA_SHALLOW[0]) * t) * k, (SEA_SHALLOW[1] + (SEA_DEEP[1] - SEA_SHALLOW[1]) * t) * k, (SEA_SHALLOW[2] + (SEA_DEEP[2] - SEA_SHALLOW[2]) * t) * k];
@@ -118,8 +146,6 @@ export const anyStream = (g: TerrainGrid, x0: number, y0: number, x1: number, y1
 // Open sea: sea all around, far enough from any shore, bar or stonework that the pass would draw it as
 // plain deep water. Such a chunk skips the pass and is drawn at the coarser size (the middle of a big sea).
 const OPEN_MARGIN = OPEN_REACH + 1;
-// (a single tile inside a chunk needs a margin of 3: its lowered point lies a tile up and to the left, and
-// from 2 tiles off the shore the sea is as deep a color as it gets)
 const openSea = (g: TerrainGrid, x0: number, y0: number, cw: number, ch: number, margin = OPEN_MARGIN): boolean => {
   for (let y = Math.max(0, y0 - margin); y < Math.min(g.h, y0 + ch + margin); y++)
     for (let x = Math.max(0, x0 - margin); x < Math.min(g.w, x0 + cw + margin); x++) {
@@ -230,7 +256,7 @@ export const regionPixels = (
   if (P === TERRAIN_PX && openSea(g, x0, y0, cw, ch)) {
     for (let py = 0; py < ph; py++)
       for (let px = 0; px < pw; px++) {
-        const c = seaColor(1, x0 + (px + 0.5) / P - SINK, y0 + (py + 0.5) / P - SINK);
+        const c = seaColor(OPEN_DEEP, x0 + (px + 0.5) / P - SINK, y0 + (py + 0.5) / P - SINK);
         put((py * pw + px) * 4, c[0], c[1], c[2]);
       }
     return out;
@@ -350,6 +376,11 @@ export const regionPixels = (
       across[r * fw + px] = sum;
     }
   const field = new Float32Array(fw * fh);
+  // (the bars' caps on the field, kept apart too: the sea's own depth, which does not come from the field,
+  // is held under them as well)
+  const caps = new Float32Array(bars.length ? fw * fh : 0).fill(2);
+  // (and where stonework deepens it, as at a canal outlet into the sea: the beach is cut to that depth)
+  const carves = new Float32Array(strips.length || pools.length ? fw * fh : 0);
   // Most tiles need none of this: with no water within the blur's reach the field is too low to sink,
   // and with only water within it (and no stonework or bar near) it is deep right across; either way
   // the depth comes out the same as worked out in full (0, or 1). 0 dry, 1 deep, 2 worked out.
@@ -379,6 +410,7 @@ export const regionPixels = (
       }
       let f = 0;
       for (const [yy, oy] of sys[py]!) f += oy * across[(yy - ry0) * fw + px]!;
+      const blurred = f;
       const wx = ex0 + (px + 0.5) / P, wy = ey0 + (py + 0.5) / P;
       let wobble = (valueNoise(wx * WOBBLE_SCALE, wy * WOBBLE_SCALE) - 0.5) * WOBBLE;
       // near stonework the edge is straight: the wobble fades out, and the strip itself is deep water
@@ -410,6 +442,8 @@ export const regionPixels = (
         const d = Math.hypot(Math.max(x0b - wx, 0, wx - x1b), Math.max(y0b - wy, 0, wy - y1b));
         if (d < 0.8) cap = Math.min(cap, 0.15 + 1.4 * d);
       }
+      if (bars.length) caps[py * fw + px] = Math.min(cap, 2);
+      if (carves.length) carves[py * fw + px] = f > blurred ? f : 0;
       field[py * fw + px] = dry.some(([a, b, c, d]) => wx >= a && wx < c && wy >= b && wy < d) && !streamAt(g, Math.floor(wx), Math.floor(wy)) ? -1 : Math.min(cap, f + wobble);
     }
   // The sea's openness (a wide blur of all water) and its share of it (a wide blur of the sea alone), at
@@ -419,7 +453,8 @@ export const regionPixels = (
     return false;
   })();
   const ow = ecw * OPEN_PER_TILE, oh = ech * OPEN_PER_TILE;
-  const openAll = new Float32Array(seaNear ? ow * oh : 0), openSeaShare = new Float32Array(seaNear ? ow * oh : 0);
+  // (kept as the distance from the shore, and the beach's depth there)
+  const openAll = new Float32Array(seaNear ? ow * oh : 0), openSeaShare = new Float32Array(seaNear ? ow * oh : 0), seaDepth = new Float32Array(seaNear ? ow * oh : 0);
   if (seaNear) {
     const oxs = spans(ecw, ex0, OPEN_SIGMA, OPEN_REACH, OPEN_PER_TILE), oys = spans(ech, ey0, OPEN_SIGMA, OPEN_REACH, OPEN_PER_TILE);
     const oy0 = ey0 - OPEN_REACH, orows = ech + 2 * OPEN_REACH + 1;
@@ -441,8 +476,9 @@ export const regionPixels = (
           a += oyw * allRows[(yy - oy0) * ow + px]!;
           sw += oyw * seaRows[(yy - oy0) * ow + px]!;
         }
-        openAll[py * ow + px] = a;
+        openAll[py * ow + px] = shoreDist(a);
         openSeaShare[py * ow + px] = a > 1e-4 ? sw / a : 0;
+        seaDepth[py * ow + px] = beachDepth(shoreDist(a));
       }
   }
   // bilinear read of one of them at a grid point (clamped to the extended picture)
@@ -480,7 +516,27 @@ export const regionPixels = (
     }
     return mix;
   };
-  const depthAt = (qx: number, qy: number) => streamDepth(fieldAt(qx, qy));
+  const capAt = (qx: number, qy: number) => gridAt(caps, qx, qy);
+  const gridAt = (arr: Float32Array, qx: number, qy: number) => {
+    const u = Math.min(fw - 1, Math.max(0, (qx - ex0) * P - 0.5)), v = Math.min(fh - 1, Math.max(0, (qy - ey0) * P - 0.5));
+    const i0 = Math.floor(u), j0 = Math.floor(v), i1 = Math.min(fw - 1, i0 + 1), j1 = Math.min(fh - 1, j0 + 1);
+    const fu = u - i0, fv = v - j0;
+    const a = arr[j0 * fw + i0]! + (arr[j0 * fw + i1]! - arr[j0 * fw + i0]!) * fu;
+    const b = arr[j1 * fw + i0]! + (arr[j1 * fw + i1]! - arr[j1 * fw + i0]!) * fu;
+    return a + (b - a) * fv;
+  };
+  // the stream's depth from the field; by the sea, the beach's, with the stream's channel cut into it
+  // where a stream comes in (by the stream's share of the water around: the field itself counts the sea
+  // as water too, so it only holds where the sea's share is low)
+  const depthAt = (qx: number, qy: number) => {
+    const d = streamDepth(fieldAt(qx, qy));
+    if (!seaNear) return d;
+    const share = openRead(openSeaShare, qx, qy);
+    const w = Math.max(0, Math.min(1, (1 - share) / 0.3));
+    const channel = Math.max(d * w * w * (3 - 2 * w), carves.length ? streamDepth(gridAt(carves, qx, qy)) : 0);
+    const mixed = share > 0 ? 1 - (1 - channel) * (1 - openRead(seaDepth, qx, qy)) : d;
+    return bars.length ? Math.min(mixed, streamDepth(capAt(qx, qy))) : mixed;
+  };
   // How much of the full lowering applies at a point: near an inlet the stream rises to the inlet's
   // raised water, easing back to its own level over two tiles
   const RAISED = INLET_RAISE / STREAM_DEPTH;
@@ -569,11 +625,14 @@ export const regionPixels = (
         const dp = Math.min(1, Math.max(0, t - 0.3) / 0.5) * 0.6;
         const own: [number, number, number] = [SHALLOW[0] + (DEEP[0] - SHALLOW[0]) * dp, SHALLOW[1] + (DEEP[1] - SHALLOW[1]) * dp, SHALLOW[2] + (DEEP[2] - SHALLOW[2]) * dp];
         if (sea <= 0) return own;
-        // the sea's water, and a line of foam right at its shore
+        // the sea's water, clear at first so the damp sand shows through, and a line of foam at its edge
         const sc = seaColor(openRead(openAll, qx, qy), qx, qy);
-        const foam = sea * Math.max(0, 1 - t / 0.55) ** 1.5 * 0.85;
+        const under = bankColor(BANK_END - 1e-3);
+        const k = Math.min(1, t / 0.4), clear = (1 - k * k * (3 - 2 * k)) * 0.6;
+        const foam = sea * Math.max(0, 1 - t / 0.07) ** 1.5 * 0.8;
         return [0, 1, 2].map((n) => {
-          const w = own[n]! + (sc[n]! - own[n]!) * sea;
+          const sw = sc[n]! + (under[n]! - sc[n]!) * clear;
+          const w = own[n]! + (sw - own[n]!) * sea;
           return w + (FOAM[n]! - w) * foam;
         }) as [number, number, number];
       };
@@ -600,13 +659,13 @@ export const regionPixels = (
       const wet = anyStream(g, gx - 3, gy - 3, gx + 4, gy + 4);
       // a tile in open sea (sea all around it, as far as anything can reach) is plain deep water, as in
       // an open-sea chunk, so it skips the samples
-      const deep = wet && seaNear && openSea(g, gx, gy, 1, 1, 3);
+      const deep = wet && seaNear && openSea(g, gx, gy, 1, 1);
       for (let py = ty * P; py < (ty + 1) * P; py++)
         for (let px = tx * P; px < (tx + 1) * P; px++) {
           const i = (py * pw + px) * 4;
           const wx = x0 + (px + 0.5) / P, wy = y0 + (py + 0.5) / P;
           if (deep) {
-            const c = seaColor(1, wx - SINK, wy - SINK);
+            const c = seaColor(OPEN_DEEP, wx - SINK, wy - SINK);
             put(i, c[0], c[1], c[2]);
             kind[py * pw + px] = 2; // water, with no edge to smooth
             continue;
