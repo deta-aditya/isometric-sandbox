@@ -2,7 +2,7 @@
 // so every item (including new ones) gets an icon that matches what gets placed.
 import type { WallTextureId } from './wallTextures';
 import { Container, Graphics, type Renderer } from 'pixi.js';
-import { CATALOG, type CatalogItem, type OpeningDef, type OpeningLook, type TileDef, getOpeningDef, getWallStyle, isPiece } from '../catalog';
+import { CATALOG, type CatalogItem, type OpeningDef, type OpeningLook, type TileDef, getOpeningDef, getWallStyle, isPiece, isSea } from '../catalog';
 import { WALL_H } from '../config';
 import { cellsOf, sizeOf, toScreen } from '../geometry';
 import { type State, initialState } from '../world';
@@ -101,8 +101,11 @@ const waterScene = (g: Graphics, size: number, tiles: readonly Readonly<{ x: num
 };
 // A 2x2 pool in a patch of grass, for the canal and stream icons
 const waterPatch = (g: Graphics, id: string): Container =>
-  id === 'sea'
-    ? // the sea: a corner of shore, open water toward the far side
+  id === 'deep-sea'
+    ? // deep sea: open water, nothing but deep blue
+      waterScene(g, 4, cellsOf({ x: 0, y: 0, w: 4, h: 4 }).map((c) => ({ ...c, defId: id })))
+    : isSea(id)
+    ? // shallow sea: a corner of shore, the sand showing through the shallows
       waterScene(g, 4, cellsOf({ x: 0, y: 0, w: 4, h: 4 }).filter((c) => c.x + c.y < 4).map((c) => ({ ...c, defId: id })))
     : waterScene(g, 4, cellsOf({ x: 1, y: 1, w: 2, h: 2 }).map((c) => ({ ...c, defId: id })));
 // A canal meeting a stream, with an outlet or inlet on the edge between them
@@ -115,7 +118,7 @@ const jointPatch = (g: Graphics, kind: 'outlet' | 'inlet'): Container =>
 const mouthPatch = (g: Graphics): Container =>
   waterScene(g, 4, [
     ...[1, 2].map((x) => ({ x, y: 0, defId: 'stream' })),
-    ...[0, 1, 2, 3].flatMap((x) => [1, 2, 3].map((y) => ({ x, y, defId: 'sea' }))),
+    ...[0, 1, 2, 3].flatMap((x) => [1, 2, 3].map((y) => ({ x, y, defId: 'shallow-sea' }))),
   ], [{ axis: 'x', x: 1, y: 1, kind: 'mouth' }, { axis: 'x', x: 2, y: 1, kind: 'mouth' }]);
 // The end of a short canal with a culvert on its far bank
 const culvertPatch = (g: Graphics): Container =>

@@ -9,7 +9,7 @@
 //
 // Like everything else this works from the turned state: the far banks are always west and north.
 import { Container, Graphics } from 'pixi.js';
-import { getTerrainDef, getTileDef, isGroundWater, isTerrain } from '../catalog';
+import { getTerrainDef, getTileDef, isGroundWater, isSea, isTerrain } from '../catalog';
 import { CANAL_DEPTH, INLET_RAISE, STREAM_DEPTH } from '../config';
 import type { State } from '../world';
 import { type CulvertShape, culvertShape, jointOf } from '../world';
@@ -52,7 +52,7 @@ export const canalJoints = (state: State): readonly Joint[] => {
     // (a stream mouth has no stonework: it only opens the bar between a stream and the sea)
     if (e.kind !== 'outlet' && e.kind !== 'inlet') return [];
     const cs = jointOf(state, e);
-    const sea = state.tiles.some((t) => t.x === cs?.stream.x && t.y === cs.stream.y && t.defId === 'sea');
+    const sea = state.tiles.some((t) => t.x === cs?.stream.x && t.y === cs.stream.y && isSea(t.defId));
     return cs ? [{ ...cs.canal, side: sideOf(cs.canal, cs.stream), kind: e.kind, sea }] : [];
   });
   const has = (x: number, y: number, side: Side, kind: string) => all.some((j) => j.x === x && j.y === y && j.side === side && j.kind === kind);

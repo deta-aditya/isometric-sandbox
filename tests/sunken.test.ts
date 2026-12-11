@@ -164,7 +164,7 @@ ok('things that float sit at the water\'s surface on a canal or stream, stand on
   const a = terrainGrid([], 32, 32, () => GROUND_KIND, before, []);
   const b = terrainGrid([], 32, 32, () => GROUND_KIND, [...before, { x: 20, y: 9 }], []);
   const box = changedBox(a, b, -INFLUENCE, -INFLUENCE, 32 + INFLUENCE, 32 + INFLUENCE)!;
-  assert.deepEqual(box, { x0: 20, y0: 9, x1: 21, y1: 10 });
+  assert.deepEqual(box, { x0: 20, y0: 9, x1: 21, y1: 10, sea: false });
   const side = 1 + 2 * INFLUENCE;
   assert.ok((side * side) / (32 * 32) < 0.1, 'the patch is under a tenth of a chunk');
   regionPixels(b, 16, 5, side, side, SP, [], { color: GRASS }); // warm up

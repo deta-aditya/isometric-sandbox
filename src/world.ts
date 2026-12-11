@@ -29,6 +29,7 @@ import {
   isRun,
   isSmart,
   isWaterTile,
+  isSea,
   layerOf,
   occupiedCells,
   itemsIn,
@@ -335,8 +336,9 @@ export type GameWorld = Readonly<{
 export const emptyWorld = (size: Size, ground = 'grass'): GameWorld => ({ size, objects: [], tiles: [], terrain: [], ground, walls: [], culverts: [], nextId: 1, rotation: 0 });
 
 // A new Coastal game that starts with a sea (#38): sea along the far edge (low y), its shore wandering a
-// little, then a band of wet sand (unless the ground is wet sand already) and, before dune grass, a band
-// of sand. Sand lies under the sea too, so its shore slopes down through damp sand.
+// little (shallow for its first SHALLOWS rows, deep beyond), then a band of wet sand (unless the ground is wet sand already) and, before dune grass, a band
+// of sand. Sand lies under the shallows too, showing through the clear water by the shore.
+const SHALLOWS = 6;
 export const coastWorld = (size: Size, ground: string): GameWorld => {
   const base = Math.max(4, Math.round(size.h / 4));
   const tiles: Tile[] = [], terrain: TerrainCell[] = [];
@@ -345,8 +347,9 @@ export const coastWorld = (size: Size, ground: string): GameWorld => {
     const wet = Math.min(size.h, sea + (ground === 'wet-sand' ? 0 : 2));
     const sand = ground === 'dune-grass' ? Math.min(size.h, wet + 3 + Math.round(Math.sin(x * 0.17 + 0.6))) : wet;
     for (let y = 0; y < sand; y++) {
-      if (y < sea) tiles.push({ x, y, defId: 'sea' });
-      terrain.push({ x, y, defId: y >= sea && y < wet ? 'wet-sand' : 'terrain-sand' });
+      if (y < sea) tiles.push({ x, y, defId: y < sea - SHALLOWS ? 'deep-sea' : 'shallow-sea' });
+      // (the sand under the sea shows only near the shore, through the clear water there)
+      if (y >= sea - SHALLOWS) terrain.push({ x, y, defId: y >= sea && y < wet ? 'wet-sand' : 'terrain-sand' });
     }
   }
   return { ...emptyWorld(size, ground), tiles, terrain: withoutGround(ground, terrain) };
@@ -639,7 +642,7 @@ const between = (s: State, e: Edge, one: (id: string | undefined) => boolean, ot
 // The canal and stream cells on either side of an edge, if it lies between a canal and a stream. A canal
 // outlet may also open into the sea (#38): with toSea, a sea cell counts as the stream side.
 export const canalStreamOf = (s: State, e: Edge, toSea = false): Readonly<{ canal: Cell; stream: Cell }> | null => {
-  const pair = between(s, e, (id) => id === 'canal', (id) => id === 'stream' || (toSea && id === 'sea'));
+  const pair = between(s, e, (id) => id === 'canal', (id) => id === 'stream' || (toSea && isSea(id)));
   return pair && { canal: pair[0], stream: pair[1] };
 };
 // The cells either side of an edge for the piece of that kind: an outlet (canal into a stream or the sea),
@@ -648,7 +651,7 @@ export const jointOf = (s: State, e: CulvertEdge): Readonly<{ canal: Cell; strea
   e.kind === 'outlet' ? canalStreamOf(s, e, true) : e.kind === 'inlet' ? canalStreamOf(s, e) : null;
 // The stream and sea cells on either side of an edge, if it lies between them (where a mouth can go)
 export const streamSeaOf = (s: State, e: Edge): Readonly<{ stream: Cell; sea: Cell }> | null => {
-  const pair = between(s, e, (id) => id === 'stream', (id) => id === 'sea');
+  const pair = between(s, e, (id) => id === 'stream', isSea);
   return pair && { stream: pair[0], sea: pair[1] };
 };
 
@@ -1271,7 +1274,7 @@ const paint = (s: State, cell: Cell, defId: string): State => {
 export const shapeable = (id: string): boolean => {
   const item = getItem(id);
   // (the sea is the one water laid in shapes: a coast is long and wide, #38)
-  return item.kind === 'tile' && (item.group !== 'water' || item.id === 'sea');
+  return item.kind === 'tile' && (item.group !== 'water' || isSea(item.id));
 };
 
 // The cells a Line or Box drag covers, in view space: a Line runs from the start along whichever

@@ -3073,8 +3073,10 @@ const ITEMS: readonly CatalogItem[] = [
   { kind: 'tile', group: 'paths', id: 'rusty-steel', name: 'Rusty steel', color: 0xa5521c },
   { kind: 'tile', group: 'water', id: 'canal', name: 'Canal', color: 0x2f7fb8, bank: 0xa8a29e },
   { kind: 'tile', group: 'water', id: 'stream', name: 'Stream', color: 0x3b93a8, bank: 0xc8b07a },
-  // the sea (#38): open water painted like the stream, shallow turquoise near the shore and deep further out
-  { kind: 'tile', group: 'water', id: 'sea', name: 'Sea', color: 0x2a6fa0, bank: 0xd8c89a },
+  // the sea (#38), painted shallow or deep: its shore slopes away under clear water into the shallows,
+  // and deep water starts only where it is painted
+  { kind: 'tile', group: 'water', id: 'shallow-sea', name: 'Shallow sea', color: 0x4fb8c4, bank: 0xd8c89a },
+  { kind: 'tile', group: 'water', id: 'deep-sea', name: 'Deep sea', color: 0x225c94, bank: 0xd8c89a },
   // Fields (#41): each crop as two tiles, rows along x (in the tray) and along y
   ...fieldTiles,
   { kind: 'culvert', group: 'waterside', id: 'culvert', name: 'Culvert' },
@@ -3410,7 +3412,8 @@ export const isTerrain = (id: string): boolean => BY_ID.get(id)?.kind === 'terra
 export const isWaterTile = (id: string): boolean => getTileDef(id).bank !== undefined;
 // Water that sinks into the ground picture (terrainField.ts) instead of a stone-walled box like the canal:
 // the stream, and the sea (#38), which is drawn the same way and joins a stream where a mouth opens it
-export const isGroundWater = (id: string | undefined): boolean => id === 'stream' || id === 'sea';
+export const isSea = (id: string | undefined): boolean => id === 'shallow-sea' || id === 'deep-sea';
+export const isGroundWater = (id: string | undefined): boolean => id === 'stream' || isSea(id);
 
 // Things that float sit down at the water's surface when they are on water (#17); on land they stand
 // on the ground as before. The footbridge spans at ground level, so it does not float.

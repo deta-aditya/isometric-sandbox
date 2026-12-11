@@ -11,17 +11,17 @@
 import { Container, Matrix, Sprite, Texture } from 'pixi.js';
 import { TILE_H, TILE_W } from '../config';
 import type { Size } from '../geometry';
-import { isGroundWater } from '../catalog';
-import { type State, culvertShape, jointOf } from '../world';
+import { isGroundWater, isSea } from '../catalog';
+import { type State, culvertShape, jointOf, streamSeaOf } from '../world';
 import { type ScreenWindow, inWindow } from './drawables';
-import { CHUNK, GROUND_KIND, REACH, type StreamPin, type TerrainGrid, type TerrainLook, anyStream, anyTerrain, chunkPixels, chunkPx, changedBox, INFLUENCE, regionPixels, chunkSize, terrainGrid } from './terrainField';
+import { CHUNK, GROUND_KIND, REACH, type StreamPin, type TerrainGrid, type TerrainLook, anyStream, anyTerrain, chunkPixels, chunkPx, changedBox, INFLUENCE, SEA_INFLUENCE, regionPixels, chunkSize, terrainGrid } from './terrainField';
 
 // Where a stream meets the sea with no stream mouth on the edge between them, a bar of land stays (#38):
 // marked on the tile east or south of the edge
 const bars = (state: State): readonly StreamPin[] => {
   const at = new Map(state.tiles.map((t) => [`${t.x},${t.y}`, t.defId]));
   const mouth = new Set(state.culverts.filter((c) => c.kind === 'mouth').map((c) => `${c.axis},${c.x},${c.y}`));
-  const pair = (a: string | undefined, b: string | undefined) => (a === 'stream' && b === 'sea') || (a === 'sea' && b === 'stream');
+  const pair = (a: string | undefined, b: string | undefined) => (a === 'stream' && isSea(b)) || (isSea(a) && b === 'stream');
   return state.tiles.flatMap((t): StreamPin[] => {
     if (!isGroundWater(t.defId)) return [];
     const out: StreamPin[] = [];
@@ -34,7 +34,11 @@ const bars = (state: State): readonly StreamPin[] => {
 // The stream sides with stonework on them: plain culverts on a stream bank, canal outlets and inlets
 const streamPins = (state: State): readonly StreamPin[] =>
   state.culverts.flatMap((e): StreamPin[] => {
-    if (e.kind === 'mouth') return [];
+    // a stream mouth: the sea tile past it counts as stream, so the stream's channel runs on into the sea
+    if (e.kind === 'mouth') {
+      const m = streamSeaOf(state, e);
+      return m ? [{ ...m.sea, side: 'mouth' }] : [];
+    }
     if (e.kind) {
       // a canal outlet or inlet: its stream tile is lined with stone, so the water lies flat against the
       // joint and against each wall (a wall stands where the next tile along is not part of the run), and
@@ -128,7 +132,7 @@ export const createTerrainLayer = (lookOf: (defId: string) => TerrainLook | null
 
   // Redraws the part of a chunk's picture around the changed tiles in box (or all of it when its size
   // per tile changed, as when a stream first comes near)
-  const repaint = (key: string, cx: number, cy: number, g: TerrainGrid, box: Readonly<{ x0: number; y0: number; x1: number; y1: number }>): void => {
+  const repaint = (key: string, cx: number, cy: number, g: TerrainGrid, box: Readonly<{ x0: number; y0: number; x1: number; y1: number; sea: boolean }>): void => {
     const c = chunks.get(key)!;
     const { cw, ch } = chunkSize(g, cx, cy);
     const P = chunkPx(g, cx, cy);
@@ -137,8 +141,10 @@ export const createTerrainLayer = (lookOf: (defId: string) => TerrainLook | null
       return;
     }
     const [x0, y0] = [cx * CHUNK, cy * CHUNK];
-    const px0 = Math.max(x0, box.x0 - INFLUENCE), py0 = Math.max(y0, box.y0 - INFLUENCE);
-    const px1 = Math.min(x0 + cw, box.x1 + INFLUENCE), py1 = Math.min(y0 + ch, box.y1 + INFLUENCE);
+    // (a change to the sea reaches further: the sand's slope under its water)
+    const reach = box.sea ? SEA_INFLUENCE : INFLUENCE;
+    const px0 = Math.max(x0, box.x0 - reach), py0 = Math.max(y0, box.y0 - reach);
+    const px1 = Math.min(x0 + cw, box.x1 + reach), py1 = Math.min(y0 + ch, box.y1 + reach);
     if (px1 <= px0 || py1 <= py0) {
       c.drawn = g;
       return;
@@ -184,7 +190,7 @@ export const createTerrainLayer = (lookOf: (defId: string) => TerrainLook | null
         }
         if (known.drawn === g) continue;
         // only the tiles that changed (and as far around them as a change can show) are redrawn
-        const box = changedBox(known.drawn, g, x0 - INFLUENCE, y0 - INFLUENCE, x0 + cw + INFLUENCE, y0 + ch + INFLUENCE);
+        const box = changedBox(known.drawn, g, x0 - SEA_INFLUENCE, y0 - SEA_INFLUENCE, x0 + cw + SEA_INFLUENCE, y0 + ch + SEA_INFLUENCE);
         if (!box) {
           known.drawn = g;
           continue;
