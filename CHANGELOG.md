@@ -8,7 +8,9 @@ Each entry has the date it was logged and the todo numbers it covers, so it can 
 
 ## Waiting to be logged
 
-Finished, not yet confirmed by Deta: nothing right now.
+Finished, not yet confirmed by Deta:
+
+- #38 Beach and sea (2026-12-11): Shallow sea and Deep sea tiles with a 4-tile sandy slope into the shallows, stream mouths, the Beach, Boats and Breakwater tabs, a volleyball court, a dune fence, and a Coastal New game that can start with a sea.
 
 ## Log
 
